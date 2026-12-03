@@ -3,7 +3,8 @@
  * selections into anchors in comment mode, and draws the pins the viewer sends. Every frame of a
  * review grant runs its own annotator and talks to `window.top` (the viewer) directly. It hears
  * the viewer only once it has posted `ready`, and draws only the anchors of its own page. The top
- * content frame (the one the viewer embeds) also reports and follows the viewer's scrolling.
+ * content frame (the one the viewer embeds) also reports and follows the viewer's scrolling. A
+ * page marked read-only (`READ_ONLY_ATTRIBUTE`, Pinwall's PDF viewer) takes no comments.
  */
 import {
   ANNOTATOR_GLOBAL,
@@ -11,6 +12,7 @@ import {
   ClientPoint,
   type PageToViewerMessage,
   PROTOCOL_VERSION,
+  READ_ONLY_ATTRIBUTE,
   type ViewerToPageMessage,
 } from '@pinwall/shared/protocol';
 import { elementAnchor, pointAnchor, textAnchor } from './anchors.ts';
@@ -29,6 +31,7 @@ import {
   isCollapsed,
   isTrusted,
   preventDefault,
+  querySelector,
   rangeCount,
   removeListener,
   stopImmediatePropagation,
@@ -58,7 +61,8 @@ export interface Annotator {
 }
 
 type ShowAnchors = Extract<ViewerToPageMessage, { type: 'show-anchors' }>['anchors'];
-type Result = { id: string; found: boolean; via: Placement['via'] };
+/** How an anchor was placed; a read-only page places none, so it names no way. */
+type Result = { id: string; found: boolean; via?: Placement['via'] };
 type Win = Window & typeof globalThis;
 
 /** Unfound anchors are placed again this long after `show-anchors` (pages that render late). */
@@ -88,6 +92,11 @@ function sameResults(a: readonly Result[], b: readonly Result[]): boolean {
     a.length === b.length &&
     a.every((r, i) => r.id === b[i]?.id && r.found === b[i]?.found && r.via === b[i]?.via)
   );
+}
+
+/** Whether the root element of `doc` marks the page read-only, as Pinwall's PDF viewer does. */
+function markedReadOnly(doc: Document): boolean {
+  return querySelector(doc, `:root[${READ_ONLY_ATTRIBUTE}]`) !== null;
 }
 
 /** An index with no text: for anchors without a quote, and pages whose text cannot be read. */
@@ -122,7 +131,13 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
     writable: false,
   });
 
+  /** The mode the viewer asked for; a read-only page stays in browse mode whatever it is. */
   let mode: 'browse' | 'comment' = 'browse';
+  /**
+   * The page takes no comments: read from its root element whenever `ready` or `navigated` names
+   * the page, so it holds as the viewer was told until the next of them.
+   */
+  let readOnly = false;
   let overlay: Overlay | null = null;
   /** The DOM is loaded: the overlay exists and `ready` went out if there was a page to name. */
   let domReady = false;
@@ -144,6 +159,20 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
   const removers: (() => void)[] = [];
 
   const post = (msg: PageToViewerMessage) => postToViewer(top, msg);
+
+  /** Whether clicks and selections make anchors now. */
+  const commenting = () => mode === 'comment' && !readOnly;
+
+  /** Posts `ready` or `navigated` for `named`, with the read-only flag as the page sets it now. */
+  const announce = (type: 'ready' | 'navigated', named: string) => {
+    readOnly = markedReadOnly(doc);
+    if (readOnly) {
+      swallowClick = false;
+      overlay?.hover(null);
+    }
+    post({ pinwall: 1, type, page: named, frameId, ...(readOnly ? { readOnly: true } : {}) });
+    announced = true;
+  };
 
   /** Adds a guarded listener to the window. */
   const listen = (
@@ -203,19 +232,20 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
       }
       return index;
     };
-    const pins: PinSpec[] = mine.map(({ id, number, resolved, anchor }) => ({
-      id,
-      number,
-      resolved,
-      anchor,
-      placement: placeAnchor(doc, anchor.kind === 'text' ? textIndex() : none, anchor),
-    }));
-    const next = pins.map(({ id, placement }) => ({
-      id,
-      found: placement.found,
-      via: placement.via,
-    }));
-    unfound = next.some((r) => !r.found);
+    // A read-only page draws no pins: each of its anchors is unfound, and none is tried again.
+    const pins: PinSpec[] = readOnly
+      ? []
+      : mine.map(({ id, number, resolved, anchor }) => ({
+          id,
+          number,
+          resolved,
+          anchor,
+          placement: placeAnchor(doc, anchor.kind === 'text' ? textIndex() : none, anchor),
+        }));
+    const next: Result[] = readOnly
+      ? mine.map(({ id }) => ({ id, found: false }))
+      : pins.map(({ id, placement }) => ({ id, found: placement.found, via: placement.via }));
+    unfound = !readOnly && next.some((r) => !r.found);
     const changed = !sameResults(next, results);
     results = next;
     if (always || changed) post({ pinwall: 1, type: 'anchors-placed', results: next, frameId });
@@ -242,7 +272,7 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
     switch (msg.type) {
       case 'set-mode':
         mode = msg.mode;
-        if (mode === 'browse') {
+        if (!commenting()) {
           swallowClick = false;
           overlay?.hover(null);
         }
@@ -268,10 +298,7 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
     if (next === page) return;
     page = next;
     if (!domReady) return; // `ready` will name the page.
-    if (next !== null) {
-      post({ pinwall: 1, type: announced ? 'navigated' : 'ready', page: next, frameId });
-      announced = true;
-    }
+    if (next !== null) announce(announced ? 'navigated' : 'ready', next);
     applyAnchors();
   };
 
@@ -321,7 +348,7 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
    * not replace the spot the reviewer is commenting on.
    */
   const onClick = (event: MouseEvent) => {
-    if (mode !== 'comment') return;
+    if (!commenting()) return;
     const target = eventTarget(event);
     if (isOverlay(target)) return;
     preventDefault(event);
@@ -331,13 +358,13 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
 
   /** Middle clicks would open links in a new tab: comment mode keeps them from the page too. */
   const onAuxClick = (event: MouseEvent) => {
-    if (mode !== 'comment' || isOverlay(eventTarget(event))) return;
+    if (!commenting() || isOverlay(eventTarget(event))) return;
     preventDefault(event);
     stopImmediatePropagation(event);
   };
 
   const onMouseUp = (event: MouseEvent) => {
-    if (mode !== 'comment' || page === null || isOverlay(eventTarget(event))) return;
+    if (!commenting() || page === null || isOverlay(eventTarget(event))) return;
     if (!isTrusted(event)) return;
     const selection = getSelection(doc);
     if (selection === null || isCollapsed(selection) || rangeCount(selection) === 0) return;
@@ -357,7 +384,7 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
   };
 
   const onMouseMove = (event: MouseEvent) => {
-    if (mode !== 'comment' || overlay === null) return;
+    if (!commenting() || overlay === null) return;
     const target = eventTarget(event);
     const el = target !== null && (target as Node).nodeType === 1 ? (target as Element) : null;
     const isPage = el === null || el === doc.documentElement || el === doc.body || isOverlay(el);
@@ -378,10 +405,7 @@ export function boot(win: Window, opts: BootOptions): Annotator | null {
       resizeObserver = new w.ResizeObserver(guard(scheduleLayout));
       resizeObserver.observe(doc.documentElement);
     }
-    if (page !== null) {
-      post({ pinwall: 1, type: 'ready', page, frameId });
-      announced = true;
-    }
+    if (page !== null) announce('ready', page);
   };
 
   // Messages before `ready` still stop at the annotator: the page never sees viewer messages.

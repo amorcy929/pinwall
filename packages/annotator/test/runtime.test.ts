@@ -1,4 +1,4 @@
-import { ANNOTATOR_GLOBAL, PROTOCOL_VERSION } from '@pinwall/shared/protocol';
+import { ANNOTATOR_GLOBAL, PROTOCOL_VERSION, READ_ONLY_ATTRIBUTE } from '@pinwall/shared/protocol';
 import { JSDOM } from 'jsdom';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { boot } from '../src/boot.ts';
@@ -363,6 +363,83 @@ test('a pushState navigation is noticed within a second', () => {
   vi.advanceTimersByTime(1000);
   expect(sent('navigated')).toMatchObject([{ page: '' }]);
   expect(sent('anchors-placed')).toMatchObject([{ results: [] }]);
+});
+
+/** Marks the page read-only, as Pinwall's PDF viewer does, until the test finishes. */
+function markReadOnly(): void {
+  document.documentElement.setAttribute(READ_ONLY_ATTRIBUTE, '');
+  onTestFinished(() => document.documentElement.removeAttribute(READ_ONLY_ATTRIBUTE));
+}
+
+test('a page marked read-only says so in ready, and takes no comments and draws no pins', () => {
+  markReadOnly();
+  const pageHandler = vi.fn();
+  el('#p1').addEventListener('click', pageHandler);
+  const { frameId } = start();
+  expect(sent('ready')).toEqual([
+    { pinwall: 1, type: 'ready', page: 'docs/', frameId, readOnly: true },
+  ]);
+
+  // The viewer asks for comment mode: selections and clicks stay the page's own.
+  setMode('comment');
+  select('beta gamma');
+  mouseUp(el('#p1'));
+  const event = click(el('#p1'));
+  expect(event.defaultPrevented).toBe(false);
+  expect(pageHandler).toHaveBeenCalledTimes(1);
+  const middle = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+  el('#l').dispatchEvent(middle);
+  expect(middle.defaultPrevented).toBe(false);
+  expect(sent('anchor-picked')).toEqual([]);
+
+  // Its own anchors are answered, every one unfound, and none is drawn.
+  showAnchors([
+    { id: 'c1', number: 1, anchor: quoteAnchor('beta gamma') },
+    { id: 'c2', number: 2, anchor: pointAt(0.5, 0.5) },
+    { id: 'c9', number: 9, anchor: pointAt(0.5, 0.5, { page: 'b.html' }) },
+  ]);
+  expect(sent('anchors-placed')).toEqual([
+    {
+      pinwall: 1,
+      type: 'anchors-placed',
+      results: [
+        { id: 'c1', found: false },
+        { id: 'c2', found: false },
+      ],
+      frameId,
+    },
+  ]);
+  expect(pinButtons()).toEqual([]);
+  send({ pinwall: 1, type: 'focus-anchor', id: 'c1' });
+  expect(pinButtons()).toEqual([]);
+});
+
+test('the read-only flag is read again when the page changes, and comment mode comes back', () => {
+  markReadOnly();
+  const { frameId } = start();
+  setMode('comment');
+  expect(click(el('#p1')).defaultPrevented).toBe(false);
+
+  document.documentElement.removeAttribute(READ_ONLY_ATTRIBUTE);
+  history.pushState(null, '', '/c/tok/b.html');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  expect(sent('navigated')).toEqual([{ pinwall: 1, type: 'navigated', page: 'b.html', frameId }]);
+  // The mode the viewer asked for holds on the page that takes comments.
+  expect(click(el('#p1')).defaultPrevented).toBe(true);
+  expect(sent('anchor-picked')).toMatchObject([{ anchor: { page: 'b.html' } }]);
+
+  document.documentElement.setAttribute(READ_ONLY_ATTRIBUTE, '');
+  history.pushState(null, '', '/c/tok/c.pdf');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  expect(sent('navigated').at(-1)).toEqual({
+    pinwall: 1,
+    type: 'navigated',
+    page: 'c.pdf',
+    frameId,
+    readOnly: true,
+  });
+  expect(click(el('#p1')).defaultPrevented).toBe(false);
+  expect(sent('anchor-picked')).toHaveLength(1);
 });
 
 test('a nested frame runs its own annotator and reports its own page', () => {
