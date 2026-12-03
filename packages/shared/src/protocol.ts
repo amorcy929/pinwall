@@ -30,6 +30,14 @@
  * - The viewer sends anchors, pin numbers and resolved flags to pages, never comment bodies.
  * - Only the top content frame (whose `window.parent` is `window.top`) posts `scrolled` and obeys
  *   `scroll-to`; frames inside it do neither.
+ * - A page whose root element carries `data-pinwall-read-only` (`READ_ONLY_ATTRIBUTE`: Pinwall's
+ *   PDF viewer sets it) takes no comments, since every comment needs an anchor and such a page
+ *   has nothing stable to anchor to. Its annotator posts `ready` and `navigated` with
+ *   `readOnly: true`, never enters comment mode, never posts `anchor-picked`, draws no pins and
+ *   answers `show-anchors` with every anchor of its page unfound. The viewer offers no comment
+ *   mode while its top content frame shows such a page. A page without the flag takes comments
+ *   as before; the flag is read when the annotator names its page, so it holds until the next
+ *   `ready` or `navigated`.
  *
  * The schemas use only the functional API that `zod` and `zod/mini` share (`z.optional(s)`,
  * `s.check(z.maxLength(n))`, no chained `.max()` or `.optional()`): the annotator bundle builds
@@ -42,6 +50,8 @@ export const PROTOCOL_VERSION = 1;
 export const ANNOTATOR_PATH = '__pinwall/annotator.js';
 /** The one property the annotator defines on `window`. */
 export const ANNOTATOR_GLOBAL = '__pinwallAnnotator';
+/** The attribute of a page's root element that makes the page read-only (see the contract). */
+export const READ_ONLY_ATTRIBUTE = 'data-pinwall-read-only';
 
 /** Characters of context kept on each side of a quoted text. */
 export const QUOTE_CONTEXT_CHARS = 32;
@@ -144,10 +154,19 @@ const PlacedVia = z.enum(['quote', 'dom', 'position']);
 /** Fields of every message, in either direction. */
 const envelope = { pinwall: z.literal(PROTOCOL_VERSION) };
 
+/** True when the page named takes no comments (see the contract); absent for every other page. */
+const readOnly = z.optional(z.boolean());
+
 /** What an annotator tells the viewer. */
 export const PageToViewerMessage = z.discriminatedUnion('type', [
   /** The annotator of this frame is running. */
-  z.object({ ...envelope, type: z.literal('ready'), page: PagePath, frameId: MessageId }),
+  z.object({
+    ...envelope,
+    type: z.literal('ready'),
+    page: PagePath,
+    frameId: MessageId,
+    readOnly,
+  }),
   /** In comment mode, the reviewer chose a spot for a new thread, with the pointer at `client`. */
   z.object({
     ...envelope,
@@ -168,7 +187,13 @@ export const PageToViewerMessage = z.discriminatedUnion('type', [
   /** The reviewer clicked the pin of thread `id`. */
   z.object({ ...envelope, type: z.literal('pin-clicked'), id: MessageId }),
   /** The frame now shows another page of the grant without a reload. */
-  z.object({ ...envelope, type: z.literal('navigated'), page: PagePath, frameId: MessageId }),
+  z.object({
+    ...envelope,
+    type: z.literal('navigated'),
+    page: PagePath,
+    frameId: MessageId,
+    readOnly,
+  }),
   /** The top content frame scrolled to fractions `x`, `y` of its scroll range. */
   z.object({ ...envelope, type: z.literal('scrolled'), frameId: MessageId, ...scrollFields }),
 ]);

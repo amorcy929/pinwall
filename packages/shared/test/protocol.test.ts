@@ -148,9 +148,13 @@ test('every page message parses, and ids stay short', () => {
     },
     { pinwall: 1, type: 'pin-clicked', id: 'c1' },
     { pinwall: 1, type: 'navigated', page: 'docs/', frameId: 'f2' },
+    { pinwall: 1, type: 'ready', page: 'report.pdf', frameId: 'f3', readOnly: true },
+    { pinwall: 1, type: 'navigated', page: 'report.pdf', frameId: 'f3', readOnly: false },
   ];
   for (const message of ok) expect(parsePageMessage(message)).toEqual(message);
   for (const bad of [
+    { pinwall: 1, type: 'ready', page: '', frameId: 'f1', readOnly: 'yes' },
+    { pinwall: 1, type: 'navigated', page: '', frameId: 'f1', readOnly: 1 },
     { pinwall: 1, type: 'pin-clicked', id: '' },
     { pinwall: 1, type: 'pin-clicked', id: 'x'.repeat(65) },
     { pinwall: 1, type: 'ready', page: '', frameId: 'f'.repeat(65) },

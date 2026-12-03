@@ -84,6 +84,9 @@ test('messages validate under zod/mini as under zod', () => {
     page: 'a.html',
     frameId: 'f1',
   });
+  const readOnly = { pinwall: 1, type: 'ready', page: 'a.pdf', frameId: 'f1', readOnly: true };
+  expect(parsePageMessage(readOnly)).toEqual(readOnly);
+  expect(parsePageMessage({ ...readOnly, readOnly: 'true' })).toBeNull();
   expect(parsePageMessage({ pinwall: 1, type: 'pin-clicked', id: '' })).toBeNull();
   const placed = {
     pinwall: 1,
