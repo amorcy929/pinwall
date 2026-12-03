@@ -1,0 +1,11 @@
+{
+  "web.settings.title": "Einstellungen",
+  "web.settings.profile": "Profil",
+  "web.profile.title": "Deine Angaben",
+  "web.language.title": "Sprache",
+  "web.language.browser": "Browser-Standard ({{language}})",
+  "web.artifact.comments_one": "{{count}} Kommentar",
+  "web.artifact.comments_other": "{{count}} Kommentare",
+  "web.profile.save": "",
+  "auth.wrongPassword": "Falsches Passwort."
+}

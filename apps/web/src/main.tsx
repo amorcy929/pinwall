@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { createQueryClient } from './api/query-client.ts';
 import { createAppRouter } from './app/router.tsx';
-import './i18n.ts';
+import { startLanguage } from './i18n.ts';
 import './index.css';
 
 const root = document.getElementById('root');
@@ -17,8 +17,12 @@ if (!root) {
 const router = createAppRouter();
 const queryClient = createQueryClient();
 
-createRoot(root).render(
-  <StrictMode>
-    <App router={router} queryClient={queryClient} />
-  </StrictMode>,
-);
+// The chosen language's strings arrive before the first render, so no page starts in English and
+// switches. English, bundled, needs no wait.
+void startLanguage().then(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <App router={router} queryClient={queryClient} />
+    </StrictMode>,
+  );
+});
