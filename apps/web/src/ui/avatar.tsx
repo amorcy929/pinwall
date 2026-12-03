@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from './cn.ts';
 
+// Grapheme clusters are the same in every language, so one segmenter serves them all.
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 function firstGrapheme(word: string): string {
@@ -8,17 +10,18 @@ function firstGrapheme(word: string): string {
 }
 
 /**
- * Up to two initials: the first and last word's first grapheme, upper-cased.
- * Graphemes keep 'đ', emoji and combined marks whole. A blank name gives '?'.
+ * Up to two initials: the first and last word's first grapheme, upper-cased the
+ * way `language` does it (Turkish makes 'i' 'İ'). Graphemes keep 'đ', emoji and
+ * combined marks whole. A blank name gives '?'.
  */
-export function initials(name: string): string {
+export function initials(name: string, language: string): string {
   const words = name.trim().split(/\s+/u).filter(Boolean);
   const first = words[0];
   if (!first) return '?';
   const last = words.length > 1 ? words[words.length - 1] : undefined;
   return [first, last]
     .filter((word): word is string => Boolean(word))
-    .map((word) => firstGrapheme(word).toLocaleUpperCase())
+    .map((word) => firstGrapheme(word).toLocaleUpperCase(language))
     .join('');
 }
 
@@ -34,10 +37,13 @@ const HUES = [
   'bg-avatar-8 text-avatar-8-fg',
 ] as const;
 
-/** FNV-1a over the code points, so a name always lands on the same hue. */
+/**
+ * FNV-1a over the code points, so a name always lands on the same hue. Lower-cased
+ * the same way in every language, so the hue does not change with the reader's.
+ */
 function hueIndex(name: string): number {
   let hash = 0x811c9dc5;
-  for (const char of name.trim().toLocaleLowerCase()) {
+  for (const char of name.trim().toLowerCase()) {
     hash ^= char.codePointAt(0) ?? 0;
     hash = Math.imul(hash, 0x01000193);
   }
@@ -56,6 +62,7 @@ const SIZES = {
  * IconButton. Never loads `avatar_url`: the app CSP blocks remote images.
  */
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const { i18n } = useTranslation();
   return (
     <span
       aria-hidden="true"
@@ -65,7 +72,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
         SIZES[size],
       )}
     >
-      {initials(name)}
+      {initials(name, i18n.language)}
     </span>
   );
 }

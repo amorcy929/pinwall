@@ -12,9 +12,9 @@ import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../api/client.ts';
 import type { Project } from '../api/dto.ts';
 import { INSTRUCTIONS_MAX, useUpdateProject } from '../api/library.ts';
+import { formatNumber } from '../lib/format.ts';
 import { ariaKeyShortcuts, Button, cn, isApplePlatform, Textarea } from '../ui/index.ts';
 
-const count = new Intl.NumberFormat('en');
 const SAVE_SHORTCUT = ['mod', 'enter'];
 
 /** Whether `event` is mod+Enter: ⌘↵ on Apple platforms, Ctrl+Enter elsewhere. */
@@ -208,8 +208,8 @@ export function InstructionsEditor({
               className={cn('text-sm tabular-nums', over ? 'text-danger' : 'text-fg-muted')}
             >
               {t('web.instructions.counter', {
-                length: count.format(draft.length),
-                max: count.format(INSTRUCTIONS_MAX),
+                length: formatNumber(draft.length),
+                max: formatNumber(INSTRUCTIONS_MAX),
               })}
             </span>
             <div className="flex items-center gap-2">
@@ -241,7 +241,7 @@ export function InstructionsEditor({
             >
               <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               <span>
-                {error ?? t('web.instructions.tooLong', { max: count.format(INSTRUCTIONS_MAX) })}
+                {error ?? t('web.instructions.tooLong', { max: formatNumber(INSTRUCTIONS_MAX) })}
               </span>
             </p>
           ) : null}

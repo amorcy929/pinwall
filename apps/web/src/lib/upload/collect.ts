@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { PublicConfig } from '../../api/dto.ts';
 import i18n from '../../i18n.ts';
-import { formatBytes } from '../format.ts';
+import { formatBytes, formatNumber } from '../format.ts';
 
 /** A file to publish and its path in the artifact: `index.html`, `site/css/a.css`. */
 export interface UploadFile {
@@ -33,8 +33,6 @@ export class UploadReadError extends Error {
     super(`Could not read ${path}`, options);
   }
 }
-
-const count = new Intl.NumberFormat('en');
 
 /**
  * Files macOS leaves behind that are never part of a site: Finder's folder
@@ -293,7 +291,7 @@ export function checkSelection(
     });
   }
   if (files > limits.max_files) {
-    return t('web.upload.tooManyFiles', { max: count.format(limits.max_files) });
+    return t('web.upload.tooManyFiles', { max: formatNumber(limits.max_files) });
   }
   return null;
 }

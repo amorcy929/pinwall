@@ -406,11 +406,14 @@ test('empty and error states render their actions', async () => {
 });
 
 test('initials', () => {
-  expect(initials('Ada Lovelace')).toBe('AL');
-  expect(initials('đức')).toBe('Đ');
-  expect(initials('  ')).toBe('?');
-  expect(initials('😀 smile')).toBe('😀S');
-  expect(initials('Nguyễn Văn An')).toBe('NA');
+  expect(initials('Ada Lovelace', 'en')).toBe('AL');
+  expect(initials('đức', 'en')).toBe('Đ');
+  expect(initials('  ', 'en')).toBe('?');
+  expect(initials('😀 smile', 'en')).toBe('😀S');
+  expect(initials('Nguyễn Văn An', 'en')).toBe('NA');
+  // Upper-cased the way the reader's language does it.
+  expect(initials('ilkay ışık', 'en')).toBe('II');
+  expect(initials('ilkay ışık', 'tr')).toBe('İI');
 });
 
 test('avatar shows initials on a stable hue', () => {

@@ -1,5 +1,8 @@
-import { expect, test } from 'vitest';
-import { formatBytes, formatDate, formatRelativeTime } from './format.ts';
+import { afterEach, expect, test } from 'vitest';
+import i18n from '../i18n.ts';
+import { formatBytes, formatDate, formatNumber, formatRelativeTime } from './format.ts';
+
+afterEach(() => i18n.changeLanguage('en'));
 
 test.each([
   [0, '0 bytes'],
@@ -29,4 +32,25 @@ test('relative times read naturally', () => {
 
 test('dates use the medium English style', () => {
   expect(formatDate(Date.UTC(2026, 10, 10, 12))).toBe('Nov 10, 2026');
+});
+
+test('counts are grouped', () => {
+  expect(formatNumber(1_234_567)).toBe('1,234,567');
+});
+
+test('dates and numbers follow the language on screen, not the browser', async () => {
+  const now = Date.UTC(2026, 10, 11, 12);
+  await i18n.changeLanguage('de');
+  expect(formatDate(Date.UTC(2026, 10, 10, 12))).toBe('10.11.2026');
+  expect(formatBytes(1_500_000)).toBe('1,5 MB');
+  expect(formatBytes(2)).toBe('2 Byte');
+  expect(formatNumber(1_234_567)).toBe('1.234.567');
+  expect(formatRelativeTime(now - 26 * 3_600_000, now)).toBe('gestern');
+
+  await i18n.changeLanguage('zh-CN');
+  expect(formatDate(Date.UTC(2026, 10, 10, 12))).toBe('2026年11月10日');
+
+  await i18n.changeLanguage('en');
+  expect(formatDate(Date.UTC(2026, 10, 10, 12))).toBe('Nov 10, 2026');
+  expect(formatBytes(1_500_000)).toBe('1.5 MB');
 });

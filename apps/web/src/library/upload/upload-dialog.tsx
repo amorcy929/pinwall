@@ -2,12 +2,10 @@ import { Files, FolderOpen, Upload } from 'lucide-react';
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePublicConfig } from '../../api/session.ts';
-import { formatBytes } from '../../lib/format.ts';
+import { formatBytes, formatNumber } from '../../lib/format.ts';
 import { Button, cn, Dialog, Tooltip } from '../../ui/index.ts';
 import { readDrop } from './drop-overlay.tsx';
 import type { UploadControls } from './use-upload.tsx';
-
-const count = new Intl.NumberFormat('en');
 
 /**
  * The Upload button of a library page. When uploading is not possible its
@@ -131,7 +129,7 @@ export function UploadDialog({
         <p className="mt-3 text-center text-fg-muted text-sm">
           {t('web.upload.limits', {
             size: formatBytes(limits.max_upload_bytes),
-            count: count.format(limits.max_files),
+            count: formatNumber(limits.max_files),
           })}
         </p>
       ) : null}
