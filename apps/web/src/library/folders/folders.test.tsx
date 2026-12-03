@@ -250,7 +250,7 @@ test('files dropped on a folder page are published into that folder', async () =
     }),
     http.get(`${API}/artifacts/art_1`, () => HttpResponse.json(pricing)),
   );
-  renderRoute('/projects/prj_2/folders/fld_1', { me });
+  const { queryClient } = renderRoute('/projects/prj_2/folders/fld_1', { me });
   expect(await screen.findByText(t('web.folder.emptyTitle'), {}, TIMEOUT)).toBeVisible();
 
   const dt = fakeDrop([file('index.html')]);
@@ -261,6 +261,9 @@ test('files dropped on a folder page are published into that folder', async () =
   expect(await screen.findByText('Published “Pricing” v1', {}, TIMEOUT)).toBeInTheDocument();
   // By id, so a rename meanwhile does not send the files to a new folder of the old name.
   expect(targets).toEqual(['{"project_id":"prj_2","folder_id":"fld_1"}']);
+  // The publish refreshes the project, its folders and lists. Those requests end here, while
+  // their handlers are still in place, rather than land in the next test without one.
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0), TIMEOUT);
 });
 
 test('All artifacts in the list view says which folder an artifact is in', async () => {
