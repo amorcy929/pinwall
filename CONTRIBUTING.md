@@ -56,6 +56,60 @@ A test fails when the catalog, the code that reads the settings and the generate
 Another test checks the links, the anchors and every `PINWALL_` name in the documents, so use real
 setting names when you write about them.
 
+## Translations
+
+The web app can show its pages in other languages; English is the original. A translation is one
+JSON file beside the English one, `packages/shared/src/i18n/en.json`, named by the language's
+[BCP 47 tag](https://www.w3.org/International/articles/language-tags/): `zh-CN.json` for Chinese
+as written in mainland China, `pt-BR.json` for Brazilian Portuguese. Adding that file is all it
+takes. The app finds it when it is built, starts in that language for every browser that asks for
+it, and lists it under Settings → Profile → Language, where anyone can pick another.
+
+**What to translate.** The file is one flat object of keys and strings, as en.json is. Translate
+the keys that start with `web.`, and the few others the web app also shows, which
+`packages/shared/src/i18n/translatable.ts` lists. Everything else in en.json stays English: API
+errors, the descriptions agents read through MCP, the pages the server renders and the command
+line. The documentation stays English too.
+
+**A translation can be partial.** A key your file does not have, or leaves as `""`, shows in
+English. So you can send a translation before it is complete, and it stays usable while Pinwall
+gains strings, which show in English until someone translates them. To update a language, run the
+check below: it lists every string the file does not have yet.
+
+**Keep what the app fills in.** Copy these from the English string as they are, and move them
+where your sentence needs them:
+
+- placeholders such as `{{name}}` or `{{count}}`, with anything after a comma: `{{when, datetime}}`;
+- tags such as `<code>…</code>`, around the words they mark;
+- `$t(web.some.key)`, which puts another string in this one.
+
+Dates, times, sizes and numbers that Pinwall formats follow the language by themselves, so there is
+nothing to translate for them.
+
+**Plurals.** English writes a counted string twice, `web.artifact.comments_one` ("{{count}}
+comment") and `web.artifact.comments_other` ("{{count}} comments"). Write the forms your language
+has, by the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html):
+Chinese, Japanese and Vietnamese only `_other`; German `_one` and `_other`; French and Spanish
+`_one`, `_many` and `_other`; Russian and Polish `_one`, `_few`, `_many` and `_other`. Any form
+may say `{{count}}`, even where English does not. A `_zero` form is also used for a count of 0.
+
+**Check it.** Run:
+
+```sh
+pnpm i18n:check
+```
+
+It fails, and CI with it, when a file is not valid JSON, has a value that is not a string or a key
+written twice, is not named by a language tag written the canonical way (`zh-CN`, not `zh-cn`),
+has a key English does not have or that stays English, has a plural form the language does not
+use, or changes the placeholders, tags or `$t()` of a string. It also lists the strings still
+missing, with a count.
+To see your language on the pages, run Pinwall from your checkout (`docker build -t pinwall:local .`
+then `docker run -v pinwall-local:/data -p 8080:8080 pinwall:local`) and choose it in Settings.
+
+Pinwall's layout has not been checked for right-to-left scripts such as Arabic or Hebrew yet; open
+an issue before you start one.
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/): a type, an optional scope and a
