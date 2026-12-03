@@ -27,7 +27,7 @@ Every release of Pinwall, newest first. Versions follow [Semantic Versioning](ht
   folders. The review page and the artifact lists show "Project / Folder". In the REST API, `GET`
   and `POST /api/v1/projects/{id}/folders`, `PATCH` and `DELETE /api/v1/folders/{id}`, `folder_id`
   in `PATCH /api/v1/artifacts/{id}` and as a filter of `GET /api/v1/artifacts` (`none` for the top),
-  `folder` on every artifact, and `folder` in a new artifact's publish target. Agents publish into
+  `folder` on every artifact, and `folder` (a name) or `folder_id` in a new artifact's publish target. Agents publish into
   a folder with the `folder` argument of `create_publish_session` and `publish_inline`, by name
   (made when the project has none of that name); `get_project` lists the folders and
   `list_artifacts` filters by one.

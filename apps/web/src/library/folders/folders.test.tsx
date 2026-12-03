@@ -259,7 +259,8 @@ test('files dropped on a folder page are published into that folder', async () =
   fireEvent.drop(document.body, { dataTransfer: dt });
 
   expect(await screen.findByText('Published “Pricing” v1', {}, TIMEOUT)).toBeInTheDocument();
-  expect(targets).toEqual(['{"project_id":"prj_2","folder":"Design docs"}']);
+  // By id, so a rename meanwhile does not send the files to a new folder of the old name.
+  expect(targets).toEqual(['{"project_id":"prj_2","folder_id":"fld_1"}']);
 });
 
 test('All artifacts in the list view says which folder an artifact is in', async () => {

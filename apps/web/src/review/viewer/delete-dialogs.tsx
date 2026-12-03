@@ -67,6 +67,7 @@ export function DeleteArtifactDialog({ artifact, open, onOpenChange }: DialogPro
         void queryClient.invalidateQueries({ queryKey: qk.artifactLists });
         void queryClient.invalidateQueries({ queryKey: qk.projectLists });
         void queryClient.invalidateQueries({ queryKey: qk.project(artifact.project_id) });
+        void queryClient.invalidateQueries({ queryKey: qk.folders(artifact.project_id) });
         goTo(`/projects/${encodeURIComponent(artifact.project_id)}`);
         toast.success(t('web.review.deleteArtifact.done', { name: artifact.name }));
       }}

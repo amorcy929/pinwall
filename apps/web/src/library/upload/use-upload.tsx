@@ -92,8 +92,8 @@ function runUpload(
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.artifactLists }),
         queryClient.invalidateQueries({ queryKey: qk.projectLists }),
-        // A publish into a folder counts there, and may have made it.
-        'folder' in target ? queryClient.invalidateQueries({ queryKey: qk.folderLists }) : null,
+        // A publish into a folder counts there.
+        'folder_id' in target ? queryClient.invalidateQueries({ queryKey: qk.folderLists }) : null,
         project ? queryClient.invalidateQueries({ queryKey: qk.project(project) }) : null,
       ]);
       store.set({
@@ -144,7 +144,7 @@ function leftOutNote(t: TFunction, versionControl: number, hidden: number): stri
 
 /**
  * Upload into one project (`projectId`), or into the default project when it
- * is `null`; with `folder`, into that folder of the project, by its name. Each
+ * is `null`; with `folderId`, into that folder of the project. Each
  * upload gets its own toast with its progress, a Cancel while the body is
  * going up, and then the published version with an Open link, or the server's
  * message as it wrote it. A selection over the limits the server
@@ -155,10 +155,10 @@ function leftOutNote(t: TFunction, versionControl: number, hidden: number): stri
 export function useUpload(target: {
   projectId: string | null;
   projectName: string;
-  folder?: string;
+  folderId?: string;
   disabled?: boolean;
 }): UploadControls {
-  const { projectId, projectName, folder, disabled = false } = target;
+  const { projectId, projectName, folderId, disabled = false } = target;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -186,11 +186,12 @@ export function useUpload(target: {
       }
       const into: PublishTargetInput = {
         ...(projectId ? { project_id: projectId } : {}),
-        ...(folder === undefined ? {} : { folder }),
+        // By id: a rename while the page is open, or while the files go up, changes nothing.
+        ...(folderId === undefined ? {} : { folder_id: folderId }),
       };
       runUpload(s, into, projectId, note, { t, queryClient, navigate });
     },
-    [limits, t, projectId, folder, queryClient, navigate],
+    [limits, t, projectId, folderId, queryClient, navigate],
   );
 
   const start = useCallback(

@@ -13,16 +13,23 @@ const PathHint = wellFormed(z.string().min(1).max(1024)).refine((text) => !CONTR
  * Where a publish goes. `{ artifact_id, expected_version_id }` adds a version on top of the one
  * the publisher saw; anything else makes a new artifact, by default in the default project, named
  * after the entry page's title. `folder` names a folder of the project, compared without case;
- * one that does not exist yet is made.
+ * one that does not exist yet is made. `folder_id` names one that exists, as the web app does, so
+ * a rename meanwhile does not send the artifact elsewhere. At most one of the two.
  */
 export const PublishTargetInput = z.union([
   z.strictObject({ artifact_id: z.string(), expected_version_id: z.string() }),
-  z.strictObject({
-    project_id: z.string().nullable().optional(),
-    name: wellFormed(z.string().trim().min(1).max(200)).optional(),
-    tags: z.array(wellFormed(z.string())).max(20).optional(),
-    folder: FolderName.optional(),
-  }),
+  z
+    .strictObject({
+      project_id: z.string().nullable().optional(),
+      name: wellFormed(z.string().trim().min(1).max(200)).optional(),
+      tags: z.array(wellFormed(z.string())).max(20).optional(),
+      folder: FolderName.optional(),
+      folder_id: z.string().min(1).max(100).optional(),
+    })
+    .refine((target) => target.folder === undefined || target.folder_id === undefined, {
+      message: 'Give `folder` or `folder_id`, not both',
+      path: ['folder_id'],
+    }),
 ]);
 export type PublishTargetInput = z.infer<typeof PublishTargetInput>;
 

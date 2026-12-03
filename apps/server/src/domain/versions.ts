@@ -23,7 +23,7 @@ import { inIngestSlot } from '../publish/ingest-slots.ts';
 import { entryKind } from '../publish/paths.ts';
 import type { StagedFile } from '../publish/stage.ts';
 import { getArtifact, getTags, lockArtifact, normalizeTags } from './artifacts.ts';
-import { checkFolderRoom, resolveFolder } from './folders.ts';
+import { assertFolderOf, checkFolderRoom, resolveFolder } from './folders.ts';
 import { getProject } from './projects.ts';
 import { ARTIFACT_TOPIC, indexArtifact } from './search.ts';
 import {
@@ -39,8 +39,9 @@ import { assertQuota, checkQuota, type QuotaRoom } from './usage.ts';
 
 /**
  * Where a publish goes: a new artifact, or a new version on top of the one the publisher saw. A
- * new artifact's `folder` names a folder of its project, made when missing; absent or null, it
- * goes at the top of the project. (Optional: upload URLs made before folders existed lack it.)
+ * new artifact's `folder` names a folder of its project, made when missing, and `folderId` one
+ * that exists (at most one of the two); absent or null, it goes at the top of the project.
+ * (Optional: upload URLs made before folders existed lack them.)
  */
 export type PublishTarget =
   | {
@@ -49,6 +50,7 @@ export type PublishTarget =
       name: string | null;
       tags: string[];
       folder?: string | null;
+      folderId?: string | null;
     }
   | { kind: 'new_version'; artifactId: string; expectedVersionId: string };
 
@@ -119,6 +121,7 @@ export async function checkTarget(
       assertCan(scope, await roleIn(db, scope, project.id), 'publish');
       assertNotArchived(project);
       if (target.folder != null) await checkFolderRoom(db, project.id, target.folder);
+      if (target.folderId != null) await assertFolderOf(db, project.id, target.folderId);
     }
     if (scope.kind !== 'viewer') return undefined;
     return checkQuota(db, deps.config, {
@@ -432,6 +435,7 @@ type Plan =
       name: string;
       tags: string[];
       folder: string | null;
+      folderId: string | null;
     }
   | Extract<PublishTarget, { kind: 'new_version' }>;
 
@@ -450,7 +454,14 @@ async function planNewArtifact(
   // Outside the transaction: it writes through the outer handle.
   const projectId = target.projectId ?? (await defaultProjectFor(deps, scope)).id;
   const name = artifactName(target.name, input.meta, input.entryPath);
-  return { kind: 'new_artifact', projectId, name, tags, folder: target.folder ?? null };
+  return {
+    kind: 'new_artifact',
+    projectId,
+    name,
+    tags,
+    folder: target.folder ?? null,
+    folderId: target.folderId ?? null,
+  };
 }
 
 /**
@@ -458,9 +469,11 @@ async function planNewArtifact(
  * must see it (else 404, as for a missing one) and may publish to it (else 403), it must not
  * be archived, and the space it fills must have room for it and for its first version of
  * `quota.bytes` and `quota.files` (else 413); on Postgres the project row stays share-locked until the commit, so
- * archiving the project waits for a publish that has already checked it. With a folder, the
- * project is locked for update instead, so the folder can be made when missing (`resolveFolder`;
- * 409 past the cap) while no other change to the project's folders runs.
+ * archiving the project waits for a publish that has already checked it. With a folder by name,
+ * the project is locked for update instead, so the folder can be made when missing
+ * (`resolveFolder`; 409 past the cap) while no other change to the project's folders runs. A
+ * folder by id must be one of the project's (404 otherwise) and stays share-locked, after the
+ * project as every folder write takes them, so deleting it waits for the commit.
  */
 async function insertArtifact(
   trx: Transaction<Database>,
@@ -491,13 +504,15 @@ async function insertArtifact(
     files: quota.files,
   });
   const folder =
-    plan.folder === null
-      ? null
-      : await resolveFolder(trx, project.id, plan.folder, {
-          create: true,
-          createdBy: actor.id,
-          now,
-        });
+    plan.folderId !== null
+      ? await assertFolderOf(trx, project.id, plan.folderId, dialect)
+      : plan.folder === null
+        ? null
+        : await resolveFolder(trx, project.id, plan.folder, {
+            create: true,
+            createdBy: actor.id,
+            now,
+          });
 
   const artifact: ArtifactRow = {
     id: newId('art'),

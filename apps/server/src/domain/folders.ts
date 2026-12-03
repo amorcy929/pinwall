@@ -23,8 +23,12 @@ const folderNotFound = (details?: Record<string, unknown>) =>
   notFound(t('folder.notFound'), details);
 /** The 409 for a name another folder of the project has, in any case. */
 const nameTaken = () => conflict(t('folder.nameTaken'), { field: 'name' });
-const tooMany = (field: string) =>
-  conflict(t('folder.tooMany', { max: FOLDERS_MAX }), { field, max: FOLDERS_MAX });
+/** The 409 past `FOLDERS_MAX`; `field` only when a field named the folder to make (`folder`). */
+const tooMany = (field: string | null) =>
+  conflict(t('folder.tooMany', { max: FOLDERS_MAX }), {
+    ...(field === null ? {} : { field }),
+    max: FOLDERS_MAX,
+  });
 
 /** Who made a folder: the viewer, or nobody for the system. */
 const creatorOf = (scope: Scope) => (scope.kind === 'viewer' ? scope.user.id : null);
@@ -148,12 +152,18 @@ async function withNameCheck<T>(write: () => Promise<T>): Promise<T> {
 
 /**
  * Adds the folder `name` to the project in `trx`, which holds the project for update (or is
- * SQLite's). 409 for a name the project has already, in any case, and past `FOLDERS_MAX`
- * folders, with `details.field` `field`.
+ * SQLite's). 409 for a name the project has already, in any case (`details.field` `name`), and
+ * past `FOLDERS_MAX` folders (with `details.field` `field`, when there is one).
  */
 async function insertFolder(
   trx: Transaction<Database>,
-  p: { projectId: string; name: string; createdBy: string | null; now: number; field: string },
+  p: {
+    projectId: string;
+    name: string;
+    createdBy: string | null;
+    now: number;
+    field: string | null;
+  },
 ): Promise<FolderRow> {
   const name = p.name.trim();
   const key = folderKey(name);
@@ -178,8 +188,8 @@ async function insertFolder(
   return folder;
 }
 
-/** 409, with `details.field` `field`, when the project has `FOLDERS_MAX` folders already. */
-async function assertRoom(db: Db, projectId: string, field: string): Promise<void> {
+/** 409 when the project has `FOLDERS_MAX` folders already (see `tooMany` for `field`). */
+async function assertRoom(db: Db, projectId: string, field: string | null): Promise<void> {
   const { n } = await db
     .selectFrom('folders')
     .select((eb) => eb.fn.countAll().as('n'))
@@ -191,7 +201,8 @@ async function assertRoom(db: Db, projectId: string, field: string): Promise<voi
 /**
  * Makes a folder in the project `projectId`. The project must be one `scope` sees (else 404) and
  * may manage folders in (else 403), not archived (409). 409 `conflict` with `details.field`
- * `name` for a name the project has already, in any case, and past `FOLDERS_MAX` folders.
+ * `name` for a name the project has already, in any case; 409 without a field past
+ * `FOLDERS_MAX` folders, which no other name would fix.
  */
 export function createFolder(
   deps: AppDeps,
@@ -208,7 +219,7 @@ export function createFolder(
         name,
         createdBy: creatorOf(scope),
         now: deps.clock.now(),
-        field: 'name',
+        field: null,
       });
       return { ...folder, artifact_count: 0 };
     }),
@@ -291,6 +302,29 @@ export function deleteFolder(deps: AppDeps, scope: Scope, id: string): Promise<n
     await trx.deleteFrom('folders').where('id', '=', id).execute();
     return Number(moved.numUpdatedRows);
   });
+}
+
+/**
+ * The folder `id` of the project `projectId`, for a publish that names it by id; 404 with
+ * `details.field` `folder_id` for one of another project or none. In a transaction on Postgres
+ * (`dialect` given) it stays share-locked until the commit, so deleting it waits for the publish,
+ * and one deleted meanwhile is not found.
+ */
+export async function assertFolderOf(
+  db: Db,
+  projectId: string,
+  id: string,
+  dialect?: DbDialect,
+): Promise<FolderRow> {
+  const folder = await db
+    .selectFrom('folders')
+    .selectAll()
+    .where('id', '=', id)
+    .where('project_id', '=', projectId)
+    .$if(dialect === 'postgres', (qb) => qb.forShare())
+    .executeTakeFirst();
+  if (folder === undefined) throw folderNotFound({ field: 'folder_id' });
+  return folder;
 }
 
 /**

@@ -91,11 +91,10 @@ function FolderView({ projectId, folderId }: { projectId: string; folderId: stri
   const folder = folders.data?.items.find((f) => f.id === folderId);
   const archived = project.data?.archived_at != null;
   const place = project.data && folder ? artifactPlace(t, project.data.name, folder) : '';
-  // Uploads name the folder as it is called now; a rename meanwhile is found again by the server.
   const upload = useUpload({
     projectId,
     projectName: place,
-    ...(folder ? { folder: folder.name } : {}),
+    ...(folder ? { folderId: folder.id } : {}),
     disabled: archived || !rights.publish || folder === undefined,
   });
   usePageTitle(folder?.name ?? null);

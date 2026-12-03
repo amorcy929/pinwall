@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { UserRow } from '../../src/db/schema.ts';
-import { createFolder, FOLDERS_MAX } from '../../src/domain/folders.ts';
+import { createFolder, deleteFolder, FOLDERS_MAX, renameFolder } from '../../src/domain/folders.ts';
 import { createProject } from '../../src/domain/projects.ts';
 import { SYSTEM_SCOPE } from '../../src/domain/spaces.ts';
 import { FixedClock } from '../../src/lib/clock.ts';
@@ -125,6 +125,45 @@ describe.each(dialects)('publishing into folders on %s', (dialect) => {
     expect(res.status, await res.clone().text()).toBe(201);
     const { artifact_id } = (await res.json()) as { artifact_id: string };
     expect(await folderOf(artifact_id)).toBe('Uploads');
+  });
+
+  test('a folder named by id takes the artifact whatever it is called by then', async () => {
+    const folder = await createFolder(ctx.deps, SYSTEM_SCOPE, projectId, 'Design');
+    // An upload URL takes the id; then the folder is renamed, as while the files go up.
+    const session = await api.post<{ upload_url: string }>('/publish-sessions', {
+      target: { project_id: projectId, folder_id: folder.id },
+    });
+    expect(session.status).toBe(201);
+    await renameFolder(ctx.deps, SYSTEM_SCOPE, folder.id, 'Specs');
+    const renamedMeanwhile = await inline({ project_id: projectId, folder_id: folder.id });
+    expect(renamedMeanwhile.status).toBe(201);
+    expect(await folderOf(renamedMeanwhile.body.artifact_id)).toBe('Specs');
+    // No folder of the old name was made.
+    expect((await folderRows()).map((f) => f.name)).toEqual(['Specs']);
+
+    // Another project's folder, or one deleted since, is not found; nothing is stored.
+    const other = (await createProject(ctx.deps, member.user, { name: 'Khác' })).id;
+    const elsewhere = await createFolder(ctx.deps, SYSTEM_SCOPE, other, 'Elsewhere');
+    const before = await counts();
+    for (const folderId of [elsewhere.id, 'fld_missing']) {
+      const refused = await inline({ project_id: projectId, folder_id: folderId });
+      expect(refused.status, folderId).toBe(404);
+      expect(refused.body.error).toMatchObject({
+        code: 'not_found',
+        details: { field: 'folder_id' },
+      });
+      const early = await api.post<ErrorJson>('/publish-sessions', {
+        target: { project_id: projectId, folder_id: folderId },
+      });
+      expect(early.status, folderId).toBe(404);
+    }
+    await deleteFolder(ctx.deps, SYSTEM_SCOPE, folder.id);
+    expect((await inline({ project_id: projectId, folder_id: folder.id })).status).toBe(404);
+    expect(await counts()).toEqual({ ...before, folders: before.folders - 1 });
+
+    // Not both ways at once.
+    const both = await inline({ project_id: projectId, folder: 'Specs', folder_id: elsewhere.id });
+    expect(both.status).toBe(400);
   });
 
   test('a folder with a new version, or with a bad name, is refused', async () => {

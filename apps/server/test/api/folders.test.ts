@@ -153,6 +153,8 @@ describe.each(dialects)('folders over REST on %s', (dialect) => {
       code: 'conflict',
       message: t('folder.tooMany', { max: FOLDERS_MAX }),
     });
+    // Not the name's fault: the dialog shows it for the form, not under the name.
+    expect(over.body.error.details).not.toHaveProperty('field');
     expect(await folders()).toHaveLength(FOLDERS_MAX);
     // Renaming one adds none.
     const last = (await folders()).find((f) => f.name === 'Last');
