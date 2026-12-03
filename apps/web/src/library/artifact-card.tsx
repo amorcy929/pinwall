@@ -2,9 +2,11 @@ import { Link } from 'react-router';
 import type { ArtifactSummary } from '../api/dto.ts';
 import { ArtifactSignals, useArtifactMeta } from './artifact-meta.tsx';
 import { ArtifactThumb } from './artifact-thumb.tsx';
+import { TagChips } from './tags/tag-chips.tsx';
 
 /**
- * One artifact in the grid: its picture, then its name and what changed when.
+ * One artifact in the grid: its picture, then its name, what changed when, and
+ * its first tags.
  * The whole card is a single link. Its name is everything it shows, the
  * artifact's name first, so what a person sees is what a voice command or a
  * screen reader gets (WCAG 2.5.3, Label in Name).
@@ -26,7 +28,8 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactSummary }) {
         <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <span className="min-w-0 truncate text-fg-muted text-sm">{meta}</span>{' '}
           <ArtifactSignals artifact={artifact} />
-        </span>
+        </span>{' '}
+        <TagChips tags={artifact.tags} className="mt-1" />
       </div>
     </Link>
   );

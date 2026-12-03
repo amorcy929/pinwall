@@ -124,6 +124,8 @@
   "web.move.submit": "Move",
   "web.move.moved": "Moved to “{{folder}}”",
   "web.move.movedTop": "Moved to the top of {{project}}",
+  "web.tags.list": "Tags: {{tags}}",
+  "web.tags.more": "+{{count}}",
   "web.instructions.title": "Instructions for agents",
   "web.instructions.help": "Agents read this over MCP before they publish to this project.",
   "web.instructions.edit": "Edit",

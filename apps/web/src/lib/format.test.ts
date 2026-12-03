@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import i18n from '../i18n.ts';
-import { formatBytes, formatDate, formatNumber, formatRelativeTime } from './format.ts';
+import { formatBytes, formatDate, formatList, formatNumber, formatRelativeTime } from './format.ts';
 
 afterEach(() => i18n.changeLanguage('en'));
 
@@ -53,4 +53,9 @@ test('dates and numbers follow the language on screen, not the browser', async (
   await i18n.changeLanguage('en');
   expect(formatDate(Date.UTC(2026, 10, 10, 12))).toBe('Nov 10, 2026');
   expect(formatBytes(1_500_000)).toBe('1.5 MB');
+});
+
+test('lists read as one line, without "and"', () => {
+  expect(formatList(['ux', 'beta', 'đồ án'])).toBe('ux, beta, đồ án');
+  expect(formatList(['ux'])).toBe('ux');
 });

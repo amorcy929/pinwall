@@ -7,6 +7,7 @@ interface Formatters {
   byteUnits: Intl.NumberFormat[];
   relative: Intl.RelativeTimeFormat;
   mediumDate: Intl.DateTimeFormat;
+  list: Intl.ListFormat;
 }
 
 const BYTE_UNITS = ['kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
@@ -30,6 +31,7 @@ function makeFormatters(language: string): Formatters {
     ),
     relative: new Intl.RelativeTimeFormat(language, { numeric: 'auto' }),
     mediumDate: new Intl.DateTimeFormat(language, { dateStyle: 'medium' }),
+    list: new Intl.ListFormat(language, { style: 'short', type: 'unit' }),
   };
 }
 
@@ -102,4 +104,9 @@ export function formatRelativeTime(ms: number, now: number = Date.now()): string
 /** A calendar date in the viewer's time zone, such as "Nov 10, 2026". */
 export function formatDate(ms: number): string {
   return formatters().mediumDate.format(ms);
+}
+
+/** Items one after another, the language's way and without "and": `ux, beta, đồ án` in English. */
+export function formatList(items: readonly string[]): string {
+  return formatters().list.format(items);
 }

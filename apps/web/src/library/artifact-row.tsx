@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { ArtifactSummary } from '../api/dto.ts';
 import { ArtifactSignals, useArtifactMeta } from './artifact-meta.tsx';
 import { ArtifactThumb } from './artifact-thumb.tsx';
+import { TagChips } from './tags/tag-chips.tsx';
 
 /**
  * One artifact in the list view: the same facts as a card, in a row. The
@@ -30,7 +31,8 @@ export function ArtifactRow({
         <span title={artifact.name} className="truncate font-medium text-base text-fg">
           {artifact.name}
         </span>{' '}
-        <span className="truncate text-fg-muted text-sm">{meta}</span>
+        <span className="truncate text-fg-muted text-sm">{meta}</span>{' '}
+        <TagChips tags={artifact.tags} className="mt-1" />
       </span>{' '}
       <ArtifactSignals
         artifact={artifact}
