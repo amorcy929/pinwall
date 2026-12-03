@@ -145,6 +145,17 @@ test('a tag in the address that nothing has shows the empty state, with a way ou
   expect(await screen.findByRole('link', { name: artifactLink('Notes') })).toBeVisible();
 });
 
+test('a tag longer than any tag can be lists nothing, without asking', async () => {
+  serveSidebar({ projects: [launchSite] });
+  serveTags(() => tagCounts(['ux', 1]));
+  const lists = serveByTag([roadmap, notes]);
+  renderRoute(`/?tag=${'x'.repeat(41)}`, { me });
+  expect(
+    await screen.findByText(t('web.tags.emptyTitle', { tag: 'x'.repeat(41) }), {}, TIMEOUT),
+  ).toBeVisible();
+  expect(lists).toEqual([]);
+});
+
 const designDocs = fx.folder({ id: 'fld_1', project_id: 'prj_2', name: 'Design docs' });
 
 test('on the project page a tag lists the whole project, folders hidden, places shown', async () => {

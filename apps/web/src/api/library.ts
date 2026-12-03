@@ -21,7 +21,9 @@ import {
   FolderList,
   Project,
   ProjectList,
+  TAG_MAX_CHARS,
   TagList,
+  tagLength,
   type UpdateArtifactRequest,
   type UpdateFolderRequest,
   type UpdateProjectRequest,
@@ -230,7 +232,8 @@ export function useUpdateProject(
 /**
  * A library list, a page of 48 at a time: one project's artifacts, a search's
  * matches, or every artifact of the active projects, each narrowed to a tag
- * when one is given. A blank `q` searches for nothing, so it sends no request.
+ * when one is given. A blank `q` searches for nothing, so it sends no request,
+ * and neither does a tag no artifact can carry.
  */
 export function useArtifacts(
   f: ArtifactFilter,
@@ -249,7 +252,11 @@ export function useArtifacts(
   >({
     queryKey: qk.artifacts(filter),
     queryFn: ({ pageParam }) =>
-      listArtifacts({ ...filter, cursor: pageParam, limit: ARTIFACT_PAGE_SIZE }),
+      // A tag longer than any tag can be (an address typed by hand) has no artifacts; the
+      // server would refuse it as a bad tag.
+      filter.tag !== undefined && tagLength(filter.tag) > TAG_MAX_CHARS
+        ? Promise.resolve({ items: [], next_cursor: null })
+        : listArtifacts({ ...filter, cursor: pageParam, limit: ARTIFACT_PAGE_SIZE }),
     initialPageParam: null,
     getNextPageParam: (last) => last.next_cursor,
     enabled: filter.q !== '',
