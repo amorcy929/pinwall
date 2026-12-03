@@ -8,12 +8,12 @@ import {
   Plug,
   Users,
 } from 'lucide-react';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { errorMessage } from '../api/client.ts';
 import { Label, type Project } from '../api/dto.ts';
-import { useArtifacts, useFolders, useProject, useUpdateProject } from '../api/library.ts';
+import { useArtifacts, useFolders, useProject, useTags, useUpdateProject } from '../api/library.ts';
 import { useProjectRights, useVisibility } from '../api/spaces.ts';
 import { PageHeader } from '../app/shell/page-header.tsx';
 import { formatRelativeTime } from '../lib/format.ts';
@@ -23,6 +23,7 @@ import { FolderCollection } from '../library/folders/folder-collection.tsx';
 import { FolderNameDialog } from '../library/folders/folder-dialogs.tsx';
 import { InstructionsEditor } from '../library/instructions-editor.tsx';
 import { MembersDialog } from '../library/members/members-dialog.tsx';
+import { TagEmptyState, TagFilter, useTagParam } from '../library/tags/tag-filter.tsx';
 import { DropOverlay } from '../library/upload/drop-overlay.tsx';
 import { UploadButton, UploadDialog } from '../library/upload/upload-dialog.tsx';
 import { useUpload } from '../library/upload/use-upload.tsx';
@@ -211,8 +212,13 @@ function ProjectView({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const project = useProject(projectId);
   const folders = useFolders(projectId);
-  // The artifacts at the top of the project; those in folders are on the folders' pages.
-  const artifacts = useArtifacts({ projectId, folderId: 'none' });
+  const [tag, setTag] = useTagParam();
+  const tags = useTags({ projectId });
+  // The artifacts at the top of the project; those in folders are on the folders' pages. A tag
+  // gathers the project's artifacts that carry it, whatever folder they are in.
+  const artifacts = useArtifacts(
+    tag === null ? { projectId, folderId: 'none' } : { projectId, tag },
+  );
   const [view, setView] = useLibraryView();
   const [renaming, setRenaming] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -230,6 +236,11 @@ function ProjectView({ projectId }: { projectId: string }) {
     disabled: archived || !rights.publish,
   });
   usePageTitle(project.data?.name ?? null);
+  const projectName = project.data?.name;
+  const projectNames = useMemo(
+    () => new Map(projectName === undefined ? [] : [[projectId, projectName]]),
+    [projectId, projectName],
+  );
 
   if (!project.data) {
     if (project.isError) {
@@ -246,7 +257,9 @@ function ProjectView({ projectId }: { projectId: string }) {
 
   const p = project.data;
   const folderItems = folders.data?.items ?? [];
-  const hasFolders = folderItems.length > 0;
+  // While a tag is chosen, the folders step aside: the list holds the whole project.
+  const hasFolders = tag === null && folderItems.length > 0;
+  const listLabel = tag === null ? t('web.project.artifacts') : t('web.tags.tagged', { tag });
   // Folders are made, renamed and deleted only while the project is active.
   const mayFolder = rights.manageFolders && !archived;
   const newest = Math.max(
@@ -326,15 +339,16 @@ function ProjectView({ projectId }: { projectId: string }) {
         <InstructionsEditor project={p} editable={rights.manageProject} />
       </PageHeader>
 
+      <TagFilter query={tags} selected={tag} onSelect={setTag} className="pb-5" />
       {hasFolders || !isEmptyCollection(artifacts) ? (
         <div className="flex items-center justify-between gap-3 pb-4">
           <h2 className="font-medium text-fg text-md">
-            {hasFolders ? t('web.folder.folders') : t('web.project.artifacts')}
+            {hasFolders ? t('web.folder.folders') : listLabel}
           </h2>
           <ViewToggle value={view} onChange={setView} />
         </div>
       ) : null}
-      {folders.isError ? (
+      {folders.isError && tag === null ? (
         <div className="pb-6">
           <ErrorState message={t('web.folder.loadFailed')} onRetry={() => void folders.refetch()} />
         </div>
@@ -348,9 +362,14 @@ function ProjectView({ projectId }: { projectId: string }) {
       <ArtifactCollection
         query={artifacts}
         view={view}
-        label={t('web.project.artifacts')}
+        label={listLabel}
+        // With a tag the list mixes folders, so each artifact says where it sits.
+        projectNames={tag === null ? undefined : projectNames}
+        placeOnCards={tag !== null}
         empty={
-          // A project with folders only says nothing about its empty top; one still loading them waits.
+          tag !== null ? (
+            <TagEmptyState tag={tag} onClear={() => setTag(null)} />
+          ) : // A project with folders only says nothing about its empty top; one still loading them waits.
           folders.data === undefined || hasFolders ? null : (
             <EmptyState
               icon={<LayoutGrid />}
@@ -395,7 +414,8 @@ function ProjectView({ projectId }: { projectId: string }) {
 
 /**
  * A project: its name and counts, the instructions agents read, its folders,
- * and the artifacts at its top.
+ * and the artifacts at its top; or, with a tag chosen (`?tag=`), every
+ * artifact of the project that carries it.
  */
 export function ProjectPage() {
   const { projectId = '' } = useParams();

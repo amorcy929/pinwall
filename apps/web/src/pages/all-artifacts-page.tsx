@@ -2,12 +2,13 @@ import { LayoutGrid, Plug, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { useArtifacts, useProjectNames, useProjects } from '../api/library.ts';
+import { useArtifacts, useProjectNames, useProjects, useTags } from '../api/library.ts';
 import { ownDefaultProject, useVisibility } from '../api/spaces.ts';
 import { PageHeader } from '../app/shell/page-header.tsx';
 import { useShellActions } from '../app/shell/shell-actions.ts';
 import { usePageTitle } from '../lib/page-title.ts';
 import { ArtifactCollection, isEmptyCollection } from '../library/artifact-collection.tsx';
+import { TagEmptyState, TagFilter, useTagParam } from '../library/tags/tag-filter.tsx';
 import { DropOverlay } from '../library/upload/drop-overlay.tsx';
 import { UploadButton, UploadDialog } from '../library/upload/upload-dialog.tsx';
 import { useUpload } from '../library/upload/use-upload.tsx';
@@ -16,12 +17,15 @@ import { Button, EmptyState } from '../ui/index.ts';
 import { LibraryPage } from './library-page.tsx';
 
 /**
- * Every artifact of the active projects, the latest updated first. Uploads
- * here go to the person's own default project, whichever project that is.
+ * Every artifact of the active projects, the latest updated first, or those
+ * with the tag chosen (`?tag=`). Uploads here go to the person's own default
+ * project, whichever project that is.
  */
 export function AllArtifactsPage() {
   const { t } = useTranslation();
-  const artifacts = useArtifacts({});
+  const [tag, setTag] = useTagParam();
+  const tags = useTags({});
+  const artifacts = useArtifacts(tag === null ? {} : { tag });
   const projectNames = useProjectNames();
   const defaultProject = ownDefaultProject(useProjects(false).data?.items);
   const upload = useUpload({
@@ -51,13 +55,16 @@ export function AllArtifactsPage() {
           </>
         }
       />
+      <TagFilter query={tags} selected={tag} onSelect={setTag} className="pb-5" />
       <ArtifactCollection
         query={artifacts}
         view={view}
-        label={title}
+        label={tag === null ? title : t('web.tags.tagged', { tag })}
         projectNames={projectNames}
         empty={
-          personal ? (
+          tag !== null ? (
+            <TagEmptyState tag={tag} onClear={() => setTag(null)} />
+          ) : personal ? (
             <EmptyState
               icon={<LayoutGrid />}
               title={t('web.library.spaceEmptyTitle')}

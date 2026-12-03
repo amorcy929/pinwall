@@ -3,12 +3,19 @@ import type { ThreadScope } from '../review/comments/threads.ts';
 /**
  * Which artifacts a list shows: one project's, a search's, or all of them;
  * with `folderId`, those in one folder, or with `'none'` those at the top of
- * their projects.
+ * their projects; with `tag`, those that carry it.
  */
 export interface ArtifactFilter {
   projectId?: string;
   folderId?: string;
+  tag?: string;
   q?: string;
+}
+
+/** Whose tags are counted: one project's, one of its folders' (or `'none'`, its top), or all. */
+export interface TagFilter {
+  projectId?: string;
+  folderId?: string;
 }
 
 /**
@@ -16,15 +23,15 @@ export interface ArtifactFilter {
  * name the same keys as the queries they target. Each screen adds its keys
  * here rather than spelling them inline.
  *
- * Every artifact list (a filtered list, Recent, a search) starts with
- * `'artifacts'`, so invalidating `['artifacts']` refreshes them all after an
- * artifact changes.
+ * Every artifact list (a filtered list, Recent, a search) and every count of
+ * tags starts with `'artifacts'`, so invalidating `['artifacts']` refreshes
+ * them all after an artifact changes.
  */
 export const qk = {
   me: ['me'] as const,
   /** Both project lists, active and archived. */
   projectLists: ['projects'] as const,
-  /** Every artifact list: filtered lists, Recent and searches. */
+  /** Every artifact list: filtered lists, Recent, searches, and the tag counts. */
   artifactLists: ['artifacts'] as const,
   publicConfig: ['config', 'public'] as const,
   setupCheck: (token: string) => ['setup', 'check', token] as const,
@@ -33,6 +40,12 @@ export const qk = {
   artifacts: (filter: ArtifactFilter) => ['artifacts', 'list', filter] as const,
   recent: ['artifacts', 'recent'] as const,
   search: (q: string) => ['artifacts', 'search', q] as const,
+  /**
+   * The tags of what a list shows, with their counts. Under `'artifacts'`:
+   * they change whenever an artifact does, so whatever refreshes the artifact
+   * lists (publishing, deleting, moving, retagging, archiving) refreshes them.
+   */
+  tags: (filter: TagFilter) => ['artifacts', 'tags', filter] as const,
   artifact: (id: string) => ['artifact', id] as const,
   /** Every artifact read on its own, whatever its id. */
   artifactReads: ['artifact'] as const,

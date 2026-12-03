@@ -69,7 +69,8 @@ export function isEmptyCollection(query: ReturnType<typeof useArtifacts>): boole
  * A library list in whichever state its query is in: skeletons while the first
  * page loads, an error with Retry, `empty` when there is nothing, then the
  * grid or the list and a "Load more" button while pages remain. A failed later
- * page keeps what is shown and says why under it.
+ * page keeps what is shown and says why under it. Rows say where each
+ * artifact sits when `projectNames` is given; cards too with `placeOnCards`.
  */
 export function ArtifactCollection({
   query,
@@ -77,12 +78,14 @@ export function ArtifactCollection({
   label,
   empty,
   projectNames,
+  placeOnCards = false,
 }: {
   query: ReturnType<typeof useArtifacts>;
   view: LibraryView;
   label: string;
   empty: ReactNode;
   projectNames?: Map<string, string>;
+  placeOnCards?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -104,7 +107,10 @@ export function ArtifactCollection({
         <ul aria-label={label} className={GRID}>
           {items.map((artifact) => (
             <li key={artifact.id} className="min-w-0">
-              <ArtifactCard artifact={artifact} />
+              <ArtifactCard
+                artifact={artifact}
+                projectName={placeOnCards ? projectNames?.get(artifact.project_id) : undefined}
+              />
             </li>
           ))}
         </ul>

@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw';
-import type { ArtifactSummary, Folder, Project } from '../api/dto.ts';
+import type { ArtifactSummary, Folder, Project, TagCount } from '../api/dto.ts';
 import { fx } from './fixtures.ts';
-import { FOLDERS_PATH } from './render.tsx';
+import { FOLDERS_PATH, TAGS_PATH } from './render.tsx';
 import { API, server } from './server.ts';
 
 /** Epoch milliseconds `hours` before now. */
@@ -59,4 +59,25 @@ export function serveFolders(folders: () => Record<string, Folder[]>): void {
       HttpResponse.json({ items: folders()[String(params.projectId)] ?? [] }),
     ),
   );
+}
+
+/**
+ * Serves `GET /tags` from `respond`, given the query, and records the query
+ * string of each request, e.g. `?project_id=prj_2&folder_id=fld_1`.
+ */
+export function serveTags(respond: (params: URLSearchParams) => TagCount[]): string[] {
+  const requests: string[] = [];
+  server.use(
+    http.get(TAGS_PATH, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url.search);
+      return HttpResponse.json({ items: respond(url.searchParams) });
+    }),
+  );
+  return requests;
+}
+
+/** Tag counts, from `[tag, count]` pairs. */
+export function tagCounts(...pairs: [string, number][]): TagCount[] {
+  return pairs.map(([tag, artifact_count]) => ({ tag, artifact_count }));
 }

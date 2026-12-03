@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import type { Folder, Project } from '../api/dto.ts';
-import { useArtifacts, useFolders, useProject } from '../api/library.ts';
+import { useArtifacts, useFolders, useProject, useTags } from '../api/library.ts';
 import { useProjectRights } from '../api/spaces.ts';
 import { PageHeader } from '../app/shell/page-header.tsx';
 import { usePageTitle } from '../lib/page-title.ts';
 import { ArtifactCollection, isEmptyCollection } from '../library/artifact-collection.tsx';
 import { artifactPlace } from '../library/artifact-meta.tsx';
 import { DeleteFolderDialog, FolderNameDialog } from '../library/folders/folder-dialogs.tsx';
+import { TagEmptyState, TagFilter, useTagParam } from '../library/tags/tag-filter.tsx';
 import { DropOverlay } from '../library/upload/drop-overlay.tsx';
 import { UploadButton, UploadDialog } from '../library/upload/upload-dialog.tsx';
 import { useUpload } from '../library/upload/use-upload.tsx';
@@ -82,7 +83,9 @@ function FolderView({ projectId, folderId }: { projectId: string; folderId: stri
   const { t } = useTranslation();
   const project = useProject(projectId);
   const folders = useFolders(projectId);
-  const artifacts = useArtifacts({ projectId, folderId });
+  const [tag, setTag] = useTagParam();
+  const tags = useTags({ projectId, folderId });
+  const artifacts = useArtifacts({ projectId, folderId, ...(tag === null ? {} : { tag }) });
   const [view, setView] = useLibraryView();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -132,6 +135,7 @@ function FolderView({ projectId, folderId }: { projectId: string; folderId: stri
   }
 
   const mayManage = rights.manageFolders && !archived;
+  const listLabel = tag === null ? t('web.project.artifacts') : t('web.tags.tagged', { tag });
   const uploadButton = (label: string, variant: 'primary' | 'secondary') => (
     <UploadButton
       label={label}
@@ -159,34 +163,39 @@ function FolderView({ projectId, folderId }: { projectId: string; folderId: stri
         }
       />
 
+      <TagFilter query={tags} selected={tag} onSelect={setTag} className="pb-5" />
       {isEmptyCollection(artifacts) ? null : (
         <div className="flex items-center justify-between gap-3 pb-4">
-          <h2 className="font-medium text-fg text-md">{t('web.project.artifacts')}</h2>
+          <h2 className="font-medium text-fg text-md">{listLabel}</h2>
           <ViewToggle value={view} onChange={setView} />
         </div>
       )}
       <ArtifactCollection
         query={artifacts}
         view={view}
-        label={t('web.project.artifacts')}
+        label={listLabel}
         empty={
-          <EmptyState
-            icon={<FolderOpen />}
-            title={t('web.folder.emptyTitle')}
-            description={
-              rights.publish ? t('web.folder.emptyBody') : t('web.folder.viewerEmptyBody')
-            }
-            action={
-              rights.publish ? (
-                <>
-                  {uploadButton(t('web.upload.actionFiles'), 'secondary')}
-                  <Button asChild variant="secondary" leadingIcon={<Plug />}>
-                    <Link to="/connect">{t('web.project.connectAgent')}</Link>
-                  </Button>
-                </>
-              ) : undefined
-            }
-          />
+          tag !== null ? (
+            <TagEmptyState tag={tag} onClear={() => setTag(null)} />
+          ) : (
+            <EmptyState
+              icon={<FolderOpen />}
+              title={t('web.folder.emptyTitle')}
+              description={
+                rights.publish ? t('web.folder.emptyBody') : t('web.folder.viewerEmptyBody')
+              }
+              action={
+                rights.publish ? (
+                  <>
+                    {uploadButton(t('web.upload.actionFiles'), 'secondary')}
+                    <Button asChild variant="secondary" leadingIcon={<Plug />}>
+                      <Link to="/connect">{t('web.project.connectAgent')}</Link>
+                    </Button>
+                  </>
+                ) : undefined
+              }
+            />
+          )
         }
       />
       {mayManage ? (
@@ -221,7 +230,8 @@ function FolderView({ projectId, folderId }: { projectId: string; folderId: stri
 
 /**
  * A folder of a project: where it is, its name and count, and its artifacts,
- * with upload into the folder and, for those who may, Rename and Delete folder.
+ * narrowed to a tag when one is chosen (`?tag=`), with upload into the folder
+ * and, for those who may, Rename and Delete folder.
  */
 export function FolderPage() {
   const { projectId = '', folderId = '' } = useParams();

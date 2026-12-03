@@ -11,8 +11,15 @@ import { TagChips } from './tags/tag-chips.tsx';
  * artifact's name first, so what a person sees is what a voice command or a
  * screen reader gets (WCAG 2.5.3, Label in Name).
  */
-export function ArtifactCard({ artifact }: { artifact: ArtifactSummary }) {
-  const meta = useArtifactMeta(artifact);
+export function ArtifactCard({
+  artifact,
+  projectName,
+}: {
+  artifact: ArtifactSummary;
+  /** Given, the meta line starts with where the artifact sits ("Project / Folder"). */
+  projectName?: string;
+}) {
+  const meta = useArtifactMeta(artifact, projectName);
   return (
     <Link
       to={`/a/${encodeURIComponent(artifact.id)}`}

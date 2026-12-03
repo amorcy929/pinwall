@@ -21,11 +21,12 @@ import {
   FolderList,
   Project,
   ProjectList,
+  TagList,
   type UpdateArtifactRequest,
   type UpdateFolderRequest,
   type UpdateProjectRequest,
 } from './dto.ts';
-import { type ArtifactFilter, qk } from './keys.ts';
+import { type ArtifactFilter, qk, type TagFilter } from './keys.ts';
 
 /** Artifacts per page of a library list: a multiple of 2, 3, 4 and 6 columns. */
 export const ARTIFACT_PAGE_SIZE = 48;
@@ -69,11 +70,13 @@ export function getArtifact(id: string): Promise<ArtifactSummary> {
 
 /**
  * Artifacts, the latest updated first; with `q`, the best matches first. With
- * `folderId`, those in that folder, or with `'none'` those in no folder.
+ * `folderId`, those in that folder, or with `'none'` those in no folder; with
+ * `tag`, those that carry it.
  */
 export function listArtifacts(p: {
   projectId?: string;
   folderId?: string;
+  tag?: string;
   q?: string;
   cursor?: string | null;
   limit?: number;
@@ -82,6 +85,7 @@ export function listArtifacts(p: {
     query: {
       project_id: p.projectId,
       folder_id: p.folderId,
+      tag: p.tag,
       q: p.q,
       cursor: p.cursor,
       limit: p.limit,
@@ -96,6 +100,17 @@ export function updateArtifact(id: string, body: UpdateArtifactRequest): Promise
     method: 'PATCH',
     body,
     schema: ArtifactSummary,
+  });
+}
+
+/**
+ * The tags of the artifacts a list shows (`folderId` only with `projectId`),
+ * the most used first, with how many carry each; at most 100.
+ */
+export function listTags(f: TagFilter): Promise<TagList> {
+  return api('/tags', {
+    query: { project_id: f.projectId, folder_id: f.folderId },
+    schema: TagList,
   });
 }
 
@@ -214,8 +229,8 @@ export function useUpdateProject(
 
 /**
  * A library list, a page of 48 at a time: one project's artifacts, a search's
- * matches, or every artifact of the active projects. A blank `q` searches for
- * nothing, so it sends no request.
+ * matches, or every artifact of the active projects, each narrowed to a tag
+ * when one is given. A blank `q` searches for nothing, so it sends no request.
  */
 export function useArtifacts(
   f: ArtifactFilter,
@@ -223,6 +238,7 @@ export function useArtifacts(
   const filter: ArtifactFilter = {};
   if (f.projectId !== undefined) filter.projectId = f.projectId;
   if (f.folderId !== undefined) filter.folderId = f.folderId;
+  if (f.tag !== undefined) filter.tag = f.tag;
   if (f.q !== undefined) filter.q = f.q.trim().slice(0, SEARCH_MAX_CHARS);
   return useInfiniteQuery<
     ArtifactList,
@@ -244,6 +260,24 @@ export function useArtifact(id: string): UseQueryResult<ArtifactSummary, ApiErro
   return useQuery<ArtifactSummary, ApiError>({
     queryKey: qk.artifact(id),
     queryFn: () => getArtifact(id),
+  });
+}
+
+/**
+ * The tags of what a library list shows, with their counts, the most used
+ * first; with `enabled: false` they are not read (default: they are).
+ */
+export function useTags(
+  f: TagFilter,
+  o: { enabled?: boolean } = {},
+): UseQueryResult<TagList, ApiError> {
+  const filter: TagFilter = {};
+  if (f.projectId !== undefined) filter.projectId = f.projectId;
+  if (f.folderId !== undefined) filter.folderId = f.folderId;
+  return useQuery<TagList, ApiError>({
+    queryKey: qk.tags(filter),
+    queryFn: () => listTags(filter),
+    enabled: o.enabled,
   });
 }
 
