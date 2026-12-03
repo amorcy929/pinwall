@@ -147,6 +147,22 @@ interface Snapshot {
 }
 
 /**
+ * The artifacts without the fields added to them since 1.0.0, which every artifact of a 1.0.0
+ * installation has empty: each must be, and is then left out, so the answers compare with
+ * 1.0.0's. 1.5.0 added `folder`; an artifact of 1.0.0 sits in none.
+ */
+function withoutAddedFields<T extends { items: ({ id: string } & Record<string, unknown>)[] }>(
+  artifacts: T,
+): T {
+  for (const item of artifacts.items) {
+    if (!('folder' in item)) continue;
+    expect(item.folder, `${item.id}'s folder`).toBeNull();
+    delete item.folder;
+  }
+  return artifacts;
+}
+
+/**
  * Reads everything in one fixed order, so two snapshots of the same data are equal whatever a
  * read leaves behind. The installation's own origin, which the API puts into links, is written
  * as `<origin>`: two installations on two ports hold the same data.
@@ -156,7 +172,9 @@ async function snapshot(api: Api): Promise<Snapshot> {
   const config = await read(api, '/api/v1/config/public');
   const me = await read(api, '/api/v1/me');
   const projects = await read(api, '/api/v1/projects');
-  const artifacts = await read<{ items: { id: string }[] }>(api, '/api/v1/artifacts');
+  const artifacts = withoutAddedFields(
+    await read<{ items: ({ id: string } & Record<string, unknown>)[] }>(api, '/api/v1/artifacts'),
+  );
   const versions: Snapshot['versions'] = {};
   const threads: Snapshot['threads'] = {};
   const files: Snapshot['files'] = {};
