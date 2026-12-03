@@ -59,7 +59,8 @@ export function PageHeader({
   return (
     <header className="flex flex-col gap-5 pt-6 pb-6 md:pt-10">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1">
+        {/* At least 14rem wide, so on a phone the actions wrap under the title, not squeeze it. */}
+        <div className="min-w-[min(100%,14rem)] flex-1">
           {breadcrumb}
           <h1
             ref={heading}
