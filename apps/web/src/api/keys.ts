@@ -1,8 +1,13 @@
 import type { ThreadScope } from '../review/comments/threads.ts';
 
-/** Which artifacts a list shows: one project's, a search's, or all of them. */
+/**
+ * Which artifacts a list shows: one project's, a search's, or all of them;
+ * with `folderId`, those in one folder, or with `'none'` those at the top of
+ * their projects.
+ */
 export interface ArtifactFilter {
   projectId?: string;
+  folderId?: string;
   q?: string;
 }
 
@@ -29,6 +34,12 @@ export const qk = {
   recent: ['artifacts', 'recent'] as const,
   search: (q: string) => ['artifacts', 'search', q] as const,
   artifact: (id: string) => ['artifact', id] as const,
+  /** Every artifact read on its own, whatever its id. */
+  artifactReads: ['artifact'] as const,
+  /** Every project's folders. */
+  folderLists: ['folders'] as const,
+  /** One project's folders, with how many artifacts each holds. */
+  folders: (projectId: string) => ['folders', projectId] as const,
   /** The people a project's owner let in, as the signed-in person sees them. */
   members: (projectId: string) => ['members', projectId] as const,
   /** The owner's passkeys, for Settings. */

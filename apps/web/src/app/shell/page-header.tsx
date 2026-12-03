@@ -28,17 +28,21 @@ export function claimHeadingFocus(
 }
 
 /**
- * The top of a page: its title, an optional line under it, actions on the
- * right, and anything else (tabs, a box) below. The title is the page's h1;
- * keyboard and screen reader users land on it after each navigation.
+ * The top of a page: an optional breadcrumb above its title, the title, an
+ * optional line under it, actions on the right, and anything else (tabs, a
+ * box) below. The title is the page's h1; keyboard and screen reader users
+ * land on it after each navigation.
  */
 export function PageHeader({
   title,
+  breadcrumb,
   description,
   actions,
   children,
 }: {
   title: string;
+  /** Where the page is, above the title: a `<nav>` of links to the pages above it. */
+  breadcrumb?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
@@ -56,6 +60,7 @@ export function PageHeader({
     <header className="flex flex-col gap-5 pt-6 pb-6 md:pt-10">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1">
+          {breadcrumb}
           <h1
             ref={heading}
             tabIndex={-1}

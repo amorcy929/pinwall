@@ -85,7 +85,7 @@ test('project page shows title, counts and instructions', async () => {
       .getAllByRole('link')
       .map((link) => link.getAttribute('href')),
   ).toEqual(['/a/art_1', '/a/art_2', '/a/art_3']);
-  expect(artifactRequests).toEqual(['?project_id=prj_2&limit=48']);
+  expect(artifactRequests).toEqual(['?project_id=prj_2&folder_id=none&limit=48']);
   await waitFor(() => expect(document.title).toBe('Launch site · Pinwall'));
 });
 

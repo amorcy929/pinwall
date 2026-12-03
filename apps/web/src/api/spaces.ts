@@ -65,6 +65,10 @@ export interface Rights {
   publish: boolean;
   /** Rename, archive, edit instructions. */
   manageProject: boolean;
+  /** Make, rename and delete the project's folders. */
+  manageFolders: boolean;
+  /** Change the artifact: put it in a folder or take it out. */
+  editArtifact: boolean;
   deleteArtifact: boolean;
   deleteVersion(v: Pick<VersionSummary, 'created_by'> | null, versionCount: number): boolean;
   deleteOthersComments: boolean;
@@ -79,6 +83,8 @@ const never = (): false => false;
 export const NO_RIGHTS: Rights = Object.freeze({
   publish: false,
   manageProject: false,
+  manageFolders: false,
+  editArtifact: false,
   deleteArtifact: false,
   deleteVersion: never,
   deleteOthersComments: false,
@@ -102,6 +108,8 @@ export function rightsFor(
     ...NO_RIGHTS,
     publish: true,
     manageProject: standing !== 'editor',
+    // Folders only group, so an editor manages them too (folders spec §4).
+    manageFolders: true,
     createShareLinks: true,
   };
   if (artifact === null) return project;
@@ -111,6 +119,8 @@ export function rightsFor(
       const deleteArtifact = canDelete(me, artifact);
       return {
         ...project,
+        // 1.0: anyone signed in may rename, retag or file an artifact.
+        editArtifact: true,
         deleteArtifact,
         deleteVersion: (_v, versionCount) => deleteArtifact && versionCount > 1,
         deleteOthersComments: me.role === 'admin' || artifact.created_by === me.id,
@@ -120,6 +130,7 @@ export function rightsFor(
     case 'owner':
       return {
         ...project,
+        editArtifact: true,
         deleteArtifact: true,
         deleteVersion: (_v, versionCount) => versionCount > 1,
         deleteOthersComments: true,
@@ -128,6 +139,7 @@ export function rightsFor(
     case 'editor':
       return {
         ...project,
+        editArtifact: artifact.can_manage === true,
         deleteArtifact: artifact.can_manage === true,
         deleteVersion: (v, versionCount) => versionCount > 1 && v?.created_by === me.id,
         revokeLink: (l) => l.created_by?.user_id === me.id,

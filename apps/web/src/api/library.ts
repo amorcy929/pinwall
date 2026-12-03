@@ -1,6 +1,7 @@
 import {
   type InfiniteData,
   keepPreviousData,
+  type QueryClient,
   type UseInfiniteQueryResult,
   type UseMutationResult,
   type UseQueryResult,
@@ -14,9 +15,14 @@ import { type ApiError, api } from './client.ts';
 import {
   ArtifactList,
   ArtifactSummary,
+  type CreateFolderRequest,
   type CreateProjectRequest,
+  Folder,
+  FolderList,
   Project,
   ProjectList,
+  type UpdateArtifactRequest,
+  type UpdateFolderRequest,
   type UpdateProjectRequest,
 } from './dto.ts';
 import { type ArtifactFilter, qk } from './keys.ts';
@@ -61,17 +67,58 @@ export function getArtifact(id: string): Promise<ArtifactSummary> {
   return api(`/artifacts/${encodeURIComponent(id)}`, { schema: ArtifactSummary });
 }
 
-/** Artifacts, the latest updated first; with `q`, the best matches first. */
+/**
+ * Artifacts, the latest updated first; with `q`, the best matches first. With
+ * `folderId`, those in that folder, or with `'none'` those in no folder.
+ */
 export function listArtifacts(p: {
   projectId?: string;
+  folderId?: string;
   q?: string;
   cursor?: string | null;
   limit?: number;
 }): Promise<ArtifactList> {
   return api('/artifacts', {
-    query: { project_id: p.projectId, q: p.q, cursor: p.cursor, limit: p.limit },
+    query: {
+      project_id: p.projectId,
+      folder_id: p.folderId,
+      q: p.q,
+      cursor: p.cursor,
+      limit: p.limit,
+    },
     schema: ArtifactList,
   });
+}
+
+/** Renames, moves, files or retags an artifact: only the fields given change. */
+export function updateArtifact(id: string, body: UpdateArtifactRequest): Promise<ArtifactSummary> {
+  return api(`/artifacts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body,
+    schema: ArtifactSummary,
+  });
+}
+
+/** Every folder of a project, by name, with how many artifacts each holds. */
+export function listFolders(projectId: string): Promise<FolderList> {
+  return api(`/projects/${encodeURIComponent(projectId)}/folders`, { schema: FolderList });
+}
+
+export function createFolder(projectId: string, body: CreateFolderRequest): Promise<Folder> {
+  return api(`/projects/${encodeURIComponent(projectId)}/folders`, {
+    method: 'POST',
+    body,
+    schema: Folder,
+  });
+}
+
+export function renameFolder(id: string, body: UpdateFolderRequest): Promise<Folder> {
+  return api(`/folders/${encodeURIComponent(id)}`, { method: 'PATCH', body, schema: Folder });
+}
+
+/** Deletes a folder; its artifacts move to the top of the project. */
+export function deleteFolder(id: string): Promise<void> {
+  return api(`/folders/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** The artifacts the signed-in person opened last, the latest first. */
@@ -175,6 +222,7 @@ export function useArtifacts(
 ): UseInfiniteQueryResult<InfiniteData<ArtifactList>, ApiError> {
   const filter: ArtifactFilter = {};
   if (f.projectId !== undefined) filter.projectId = f.projectId;
+  if (f.folderId !== undefined) filter.folderId = f.folderId;
   if (f.q !== undefined) filter.q = f.q.trim().slice(0, SEARCH_MAX_CHARS);
   return useInfiniteQuery<
     ArtifactList,
@@ -196,5 +244,79 @@ export function useArtifact(id: string): UseQueryResult<ArtifactSummary, ApiErro
   return useQuery<ArtifactSummary, ApiError>({
     queryKey: qk.artifact(id),
     queryFn: () => getArtifact(id),
+  });
+}
+
+/** A project's folders, by name; with `enabled: false` they are not read (default: they are). */
+export function useFolders(
+  projectId: string,
+  o: { enabled?: boolean } = {},
+): UseQueryResult<FolderList, ApiError> {
+  return useQuery<FolderList, ApiError>({
+    queryKey: qk.folders(projectId),
+    queryFn: () => listFolders(projectId),
+    enabled: o.enabled,
+  });
+}
+
+/** Makes a folder in the project, then refreshes its folders. */
+export function useCreateFolder(
+  projectId: string,
+): UseMutationResult<Folder, ApiError, CreateFolderRequest> {
+  const queryClient = useQueryClient();
+  return useMutation<Folder, ApiError, CreateFolderRequest>({
+    mutationFn: (body) => createFolder(projectId, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.folders(projectId) }),
+  });
+}
+
+/**
+ * Renames a folder of the project. Its folders refresh, and so does every
+ * artifact read, since an artifact shows the name of its folder.
+ */
+export function useRenameFolder(
+  projectId: string,
+): UseMutationResult<Folder, ApiError, { id: string } & UpdateFolderRequest> {
+  const queryClient = useQueryClient();
+  return useMutation<Folder, ApiError, { id: string } & UpdateFolderRequest>({
+    mutationFn: ({ id, ...body }) => renameFolder(id, body),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.folders(projectId) }),
+        queryClient.invalidateQueries({ queryKey: qk.artifactLists }),
+        queryClient.invalidateQueries({ queryKey: qk.artifactReads }),
+      ]),
+  });
+}
+
+/**
+ * What a deleted folder of the project changes: its artifacts moved to the top
+ * of the project, so the project's folders and every artifact list and read
+ * refresh. Not awaited: the page that showed the folder is left at once.
+ */
+export function refreshAfterFolderDelete(queryClient: QueryClient, projectId: string): void {
+  void queryClient.invalidateQueries({ queryKey: qk.folders(projectId) });
+  void queryClient.invalidateQueries({ queryKey: qk.artifactLists });
+  void queryClient.invalidateQueries({ queryKey: qk.artifactReads });
+}
+
+/**
+ * Puts an artifact in a folder of its project, or with `null` at the top. The
+ * answer replaces the cached artifact; the lists and the project's folder
+ * counts refresh.
+ */
+export function useMoveToFolder(
+  artifact: Pick<ArtifactSummary, 'id' | 'project_id'>,
+): UseMutationResult<ArtifactSummary, ApiError, string | null> {
+  const queryClient = useQueryClient();
+  return useMutation<ArtifactSummary, ApiError, string | null>({
+    mutationFn: (folderId) => updateArtifact(artifact.id, { folder_id: folderId }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(qk.artifact(updated.id), updated);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.artifactLists }),
+        queryClient.invalidateQueries({ queryKey: qk.folders(artifact.project_id) }),
+      ]);
+    },
   });
 }

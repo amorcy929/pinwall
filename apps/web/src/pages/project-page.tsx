@@ -1,15 +1,26 @@
-import { Archive, ArchiveRestore, Ellipsis, LayoutGrid, Pencil, Plug, Users } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  Ellipsis,
+  FolderPlus,
+  LayoutGrid,
+  Pencil,
+  Plug,
+  Users,
+} from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { errorMessage } from '../api/client.ts';
 import { Label, type Project } from '../api/dto.ts';
-import { useArtifacts, useProject, useUpdateProject } from '../api/library.ts';
+import { useArtifacts, useFolders, useProject, useUpdateProject } from '../api/library.ts';
 import { useProjectRights, useVisibility } from '../api/spaces.ts';
 import { PageHeader } from '../app/shell/page-header.tsx';
 import { formatRelativeTime } from '../lib/format.ts';
 import { usePageTitle } from '../lib/page-title.ts';
 import { ArtifactCollection, isEmptyCollection } from '../library/artifact-collection.tsx';
+import { FolderCollection } from '../library/folders/folder-collection.tsx';
+import { FolderNameDialog } from '../library/folders/folder-dialogs.tsx';
 import { InstructionsEditor } from '../library/instructions-editor.tsx';
 import { MembersDialog } from '../library/members/members-dialog.tsx';
 import { DropOverlay } from '../library/upload/drop-overlay.tsx';
@@ -20,6 +31,7 @@ import {
   Button,
   Dialog,
   EmptyState,
+  ErrorState,
   Field,
   IconButton,
   Input,
@@ -198,11 +210,14 @@ function ProjectSkeleton() {
 function ProjectView({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const project = useProject(projectId);
-  const artifacts = useArtifacts({ projectId });
+  const folders = useFolders(projectId);
+  // The artifacts at the top of the project; those in folders are on the folders' pages.
+  const artifacts = useArtifacts({ projectId, folderId: 'none' });
   const [view, setView] = useLibraryView();
   const [renaming, setRenaming] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
   // Members exist only in personal mode: in team mode there is no button and no request.
   const personal = useVisibility() === 'personal';
   // Rights are none until the role is known, and the page waits for the project, so a
@@ -230,7 +245,15 @@ function ProjectView({ projectId }: { projectId: string }) {
   }
 
   const p = project.data;
-  const newest = Math.max(p.updated_at, artifacts.data?.pages[0]?.items[0]?.updated_at ?? 0);
+  const folderItems = folders.data?.items ?? [];
+  const hasFolders = folderItems.length > 0;
+  // Folders are made, renamed and deleted only while the project is active.
+  const mayFolder = rights.manageFolders && !archived;
+  const newest = Math.max(
+    p.updated_at,
+    artifacts.data?.pages[0]?.items[0]?.updated_at ?? 0,
+    ...folderItems.map((folder) => folder.updated_at),
+  );
   const summary = t('web.project.summary', {
     count: p.artifact_count,
     time: formatRelativeTime(newest),
@@ -271,8 +294,17 @@ function ProjectView({ projectId }: { projectId: string }) {
           )
         }
         actions={
-          personal || rights.publish || rights.manageProject ? (
+          personal || rights.publish || rights.manageProject || mayFolder ? (
             <>
+              {mayFolder ? (
+                <Button
+                  variant="secondary"
+                  leadingIcon={<FolderPlus />}
+                  onClick={() => setNewFolderOpen(true)}
+                >
+                  {t('web.folder.new')}
+                </Button>
+              ) : null}
               {personal ? (
                 <Button
                   variant="secondary"
@@ -294,34 +326,53 @@ function ProjectView({ projectId }: { projectId: string }) {
         <InstructionsEditor project={p} editable={rights.manageProject} />
       </PageHeader>
 
-      {isEmptyCollection(artifacts) ? null : (
+      {hasFolders || !isEmptyCollection(artifacts) ? (
         <div className="flex items-center justify-between gap-3 pb-4">
-          <h2 className="font-medium text-fg text-md">{t('web.project.artifacts')}</h2>
+          <h2 className="font-medium text-fg text-md">
+            {hasFolders ? t('web.folder.folders') : t('web.project.artifacts')}
+          </h2>
           <ViewToggle value={view} onChange={setView} />
         </div>
-      )}
+      ) : null}
+      {folders.isError ? (
+        <div className="pb-6">
+          <ErrorState message={t('web.folder.loadFailed')} onRetry={() => void folders.refetch()} />
+        </div>
+      ) : null}
+      {hasFolders ? (
+        <FolderCollection folders={folderItems} view={view} label={t('web.folder.folders')} />
+      ) : null}
+      {hasFolders && !isEmptyCollection(artifacts) ? (
+        <h2 className="pt-8 pb-4 font-medium text-fg text-md">{t('web.project.artifacts')}</h2>
+      ) : null}
       <ArtifactCollection
         query={artifacts}
         view={view}
         label={t('web.project.artifacts')}
         empty={
-          <EmptyState
-            icon={<LayoutGrid />}
-            title={t('web.project.emptyTitle')}
-            description={
-              rights.publish ? t('web.project.emptyBody') : t('web.project.viewerEmptyBody')
-            }
-            action={
-              <>
-                {rights.publish ? uploadButton(t('web.upload.actionFiles'), 'secondary') : null}
-                <Button asChild variant="secondary" leadingIcon={<Plug />}>
-                  <Link to="/connect">{t('web.project.connectAgent')}</Link>
-                </Button>
-              </>
-            }
-          />
+          // A project with folders only says nothing about its empty top; one still loading them waits.
+          folders.data === undefined || hasFolders ? null : (
+            <EmptyState
+              icon={<LayoutGrid />}
+              title={t('web.project.emptyTitle')}
+              description={
+                rights.publish ? t('web.project.emptyBody') : t('web.project.viewerEmptyBody')
+              }
+              action={
+                <>
+                  {rights.publish ? uploadButton(t('web.upload.actionFiles'), 'secondary') : null}
+                  <Button asChild variant="secondary" leadingIcon={<Plug />}>
+                    <Link to="/connect">{t('web.project.connectAgent')}</Link>
+                  </Button>
+                </>
+              }
+            />
+          )
         }
       />
+      {mayFolder ? (
+        <FolderNameDialog project={p} open={newFolderOpen} onOpenChange={setNewFolderOpen} />
+      ) : null}
       {rights.manageProject ? (
         <RenameDialog project={p} open={renaming} onOpenChange={setRenaming} />
       ) : null}
@@ -342,7 +393,10 @@ function ProjectView({ projectId }: { projectId: string }) {
   );
 }
 
-/** A project: its name and counts, the instructions agents read, and its artifacts. */
+/**
+ * A project: its name and counts, the instructions agents read, its folders,
+ * and the artifacts at its top.
+ */
 export function ProjectPage() {
   const { projectId = '' } = useParams();
   // A new project starts fresh: no half-typed instructions or open dialog carry over.

@@ -51,6 +51,27 @@ test.each<[Standing, 'me' | 'other', boolean | undefined, boolean, boolean, bool
   },
 );
 
+test.each<[Standing, 'me' | 'other', boolean | undefined, boolean, boolean]>([
+  // standing, artifact.created_by, can_manage, manageFolders, editArtifact
+  ['team', 'other', undefined, true, true],
+  ['owner', 'other', true, true, true],
+  ['editor', 'me', true, true, true],
+  ['editor', 'other', false, true, false],
+  ['viewer', 'me', false, false, false],
+  [null, 'me', true, false, false],
+])(
+  'rightsFor %s on folders, and on filing an artifact by %s',
+  (standing, by, canManage, manageFolders, editArtifact) => {
+    const r = rightsFor(me, artifact(by, canManage), standing);
+    expect({ manageFolders: r.manageFolders, editArtifact: r.editArtifact }).toEqual({
+      manageFolders,
+      editArtifact,
+    });
+    // The project-level rights, without an artifact, carry the folders too.
+    expect(rightsFor(me, null, standing).manageFolders).toBe(manageFolders);
+  },
+);
+
 test('rightsFor team as an admin deletes and moderates what others published, as in 1.0', () => {
   const r = rightsFor(admin, artifact('other'), 'team');
   expect(r.deleteArtifact).toBe(true);

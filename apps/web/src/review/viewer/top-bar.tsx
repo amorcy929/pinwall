@@ -7,6 +7,7 @@ import type { ApiError } from '../../api/client.ts';
 import type { ArtifactSummary, VersionList, VersionSummary } from '../../api/dto.ts';
 import { useProject } from '../../api/library.ts';
 import { claimHeadingFocus, HeadingFocusContext } from '../../app/shell/page-header.tsx';
+import { folderPath } from '../../library/folders/folder-collection.tsx';
 import { Button, MenuItem, Skeleton } from '../../ui/index.ts';
 import type { Device } from '../frame/device.ts';
 import { ShareDialog } from '../share/share-dialog.tsx';
@@ -51,9 +52,10 @@ export interface TopBarProps {
 }
 
 /**
- * The project as a link, then the artifact's name as the page's heading. The
- * heading takes focus when the review screen is navigated to, as every page's
- * does; moving between versions leaves focus where it is.
+ * The project as a link, then its folder as one when the artifact is in a
+ * folder, then the artifact's name as the page's heading. The heading takes
+ * focus when the review screen is navigated to, as every page's does; moving
+ * between versions leaves focus where it is.
  */
 function Breadcrumb({ artifact, phone }: { artifact: ArtifactSummary; phone: boolean }) {
   const { t } = useTranslation();
@@ -87,6 +89,17 @@ function Breadcrumb({ artifact, phone }: { artifact: ArtifactSummary; phone: boo
             <Skeleton className="h-3.5 w-20" />
           )}
           <ChevronRight aria-hidden="true" className="mx-1 size-3.5 shrink-0 text-fg-subtle" />
+          {artifact.folder ? (
+            <>
+              <Link
+                to={folderPath({ id: artifact.folder.id, project_id: artifact.project_id })}
+                className="min-w-0 max-w-40 shrink-[3] truncate rounded-sm text-fg-muted text-sm hover:text-fg hover:underline hover:underline-offset-2"
+              >
+                {artifact.folder.name}
+              </Link>
+              <ChevronRight aria-hidden="true" className="mx-1 size-3.5 shrink-0 text-fg-subtle" />
+            </>
+          ) : null}
         </>
       )}
       <h1

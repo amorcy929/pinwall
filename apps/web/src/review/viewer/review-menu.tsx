@@ -3,6 +3,7 @@ import {
   Copy,
   Ellipsis,
   ExternalLink,
+  FolderInput,
   Keyboard,
   Link2,
   Lock,
@@ -18,6 +19,7 @@ import { useMe } from '../../api/session.ts';
 import { mayExpose, useArtifactRights } from '../../api/spaces.ts';
 import { rawPath, refreshVersions, restoreVersion, reviewPath } from '../../api/versions.ts';
 import { useGoTo } from '../../lib/navigation.ts';
+import { MoveToFolderDialog } from '../../library/folders/move-dialog.tsx';
 import {
   Button,
   copyText,
@@ -54,10 +56,11 @@ export interface ReviewMenuProps {
 
 /**
  * More actions on the review screen: the page's links, full screen, the
- * keyboard shortcuts, and the version actions: restore the version on screen
- * as the current one, delete it, or delete the artifact. Each version action
- * shows only when the person's rights allow it. Deleting asks first, with the
- * warning about backups; the server decides who may. A person whom the
+ * keyboard shortcuts, moving the artifact to a folder of its project, and the
+ * version actions: restore the version on screen as the current one, delete
+ * it, or delete the artifact. Moving and each version action show only when
+ * the person's rights allow them. Deleting asks first, with the warning about
+ * backups; the server decides who may. A person whom the
  * server's policy does not let open raw links (an admin has to approve them)
  * gets one item in their place that says so, and no link to `/raw` at all.
  */
@@ -78,6 +81,7 @@ export function ReviewMenu(p: ReviewMenuProps) {
     null,
   );
   const [deletingArtifact, setDeletingArtifact] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   // Raw and review links name the version in the address, or the latest one when following.
   const pinned = p.follow ? null : shown;
@@ -88,6 +92,7 @@ export function ReviewMenu(p: ReviewMenuProps) {
   const mayRestore =
     rights.publish && shown !== null && current !== null && shown !== current.number;
   const mayDelete = rights.deleteArtifact;
+  const mayMove = rights.editArtifact;
   const mayDeleteVersion =
     shown !== null && rights.deleteVersion(p.shownVersion ?? null, p.versionCount);
 
@@ -154,7 +159,12 @@ export function ReviewMenu(p: ReviewMenuProps) {
           <MenuItem icon={<Keyboard />} shortcut={keysOf('shortcuts')} onSelect={p.onShortcuts}>
             {t('web.shortcuts.title')}
           </MenuItem>
-          {mayRestore || mayDeleteVersion || mayDelete ? <MenuSeparator /> : null}
+          {mayMove || mayRestore || mayDeleteVersion || mayDelete ? <MenuSeparator /> : null}
+          {mayMove ? (
+            <MenuItem icon={<FolderInput />} onSelect={() => setMoving(true)}>
+              {t('web.move.item')}
+            </MenuItem>
+          ) : null}
           {mayRestore ? (
             <MenuItem icon={<RotateCcw />} disabled={restoring} onSelect={() => void restore()}>
               {t('web.review.restore', { number: shown })}
@@ -194,6 +204,9 @@ export function ReviewMenu(p: ReviewMenuProps) {
           open={deletingVersion.open}
           onOpenChange={(open) => setDeletingVersion((now) => (now ? { ...now, open } : now))}
         />
+      ) : null}
+      {mayMove ? (
+        <MoveToFolderDialog artifact={artifact} open={moving} onOpenChange={setMoving} />
       ) : null}
       {mayDelete ? (
         <DeleteArtifactDialog

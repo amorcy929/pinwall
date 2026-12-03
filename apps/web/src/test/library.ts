@@ -1,6 +1,7 @@
 import { HttpResponse, http } from 'msw';
-import type { ArtifactSummary, Project } from '../api/dto.ts';
+import type { ArtifactSummary, Folder, Project } from '../api/dto.ts';
 import { fx } from './fixtures.ts';
+import { FOLDERS_PATH } from './render.tsx';
 import { API, server } from './server.ts';
 
 /** Epoch milliseconds `hours` before now. */
@@ -46,4 +47,16 @@ export function serveArtifacts(
  */
 export function artifactLink(name: string): RegExp {
   return new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: |$)`);
+}
+
+/**
+ * Serves `GET /projects/:id/folders` from `folders` (by project id; none for
+ * any other project), read again on each request so a test can change it.
+ */
+export function serveFolders(folders: () => Record<string, Folder[]>): void {
+  server.use(
+    http.get(FOLDERS_PATH, ({ params }) =>
+      HttpResponse.json({ items: folders()[String(params.projectId)] ?? [] }),
+    ),
+  );
 }

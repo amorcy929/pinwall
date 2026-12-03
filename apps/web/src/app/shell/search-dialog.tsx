@@ -7,6 +7,7 @@ import { errorMessage } from '../../api/client.ts';
 import type { ArtifactSummary } from '../../api/dto.ts';
 import { useArtifactSearch, useProjects } from '../../api/library.ts';
 import { formatRelativeTime } from '../../lib/format.ts';
+import { artifactPlace } from '../../library/artifact-meta.tsx';
 import { OVERLAY_CLASS, panelClass, useReturnFocus } from '../../ui/dialog.tsx';
 import { Button, cn, IconButton, isApplePlatform, Spinner } from '../../ui/index.ts';
 
@@ -168,7 +169,8 @@ function SearchPanel({ onGo }: { onGo(path: string): void }) {
         >
           {results.map((artifact) => {
             const isActive = artifact.id === active?.id;
-            const project = projectName(artifact.project_id);
+            const name = projectName(artifact.project_id);
+            const project = name ? artifactPlace(t, name, artifact.folder) : undefined;
             return (
               // Focus stays in the combobox input, which handles the keys and
               // points at the highlighted option with aria-activedescendant.

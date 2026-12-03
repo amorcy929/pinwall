@@ -4,6 +4,7 @@ import {
   Comment,
   CommentThread,
   ContentGrant,
+  Folder,
   Me,
   Project,
   PublicConfig,
@@ -64,6 +65,20 @@ export const fx = {
       is_default: false,
       archived_at: null,
       artifact_count: 0,
+      created_at: CREATED,
+      updated_at: CREATED,
+      ...o,
+    });
+  },
+
+  /** An empty folder of `prj_1`. */
+  folder(o: Partial<Folder> = {}): Folder {
+    return Folder.parse({
+      id: 'fld_1',
+      project_id: 'prj_1',
+      name: 'Design docs',
+      artifact_count: 0,
+      created_by: 'usr_0000000000000000000a',
       created_at: CREATED,
       updated_at: CREATED,
       ...o,

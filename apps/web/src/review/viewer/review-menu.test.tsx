@@ -139,11 +139,12 @@ test('the menu lists its items in order, with Full screen and the shortcuts work
     'Copy raw link',
     'Full screen',
     'Keyboard shortcuts',
+    'Move to folder…',
     'Restore v1 as the current version',
     'Delete v1…',
     'Delete artifact…',
   ]);
-  // One separator sets the version actions apart from the rest.
+  // One separator sets the changes to the artifact apart from the rest.
   expect(within(menu).getAllByRole('separator')).toHaveLength(1);
   expect(within(menu).getByRole('menuitem', { name: 'Delete artifact…' }).className).toContain(
     'text-danger',
@@ -197,15 +198,16 @@ test('a member who is not the publisher viewing the current version gets no vers
   await screen.findByTitle('Pricing, v3', {}, TIMEOUT);
   await versionsRead(user, 3);
   const menu = await openMenu(user);
+  // In team mode anyone signed in may file an artifact, as they may rename it (1.0).
   expect(within(menu).getAllByRole('menuitem').map(labelOf)).toEqual([
     'Open raw page',
     'Copy review link',
     'Copy raw link',
     'Full screen',
     'Keyboard shortcuts',
+    'Move to folder…',
   ]);
-  // No separator with nothing after it.
-  expect(within(menu).queryByRole('separator')).not.toBeInTheDocument();
+  expect(within(menu).getAllByRole('separator')).toHaveLength(1);
 });
 
 test('the publisher deletes a version or the artifact', async () => {

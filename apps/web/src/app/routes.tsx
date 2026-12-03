@@ -15,6 +15,9 @@ const AllArtifactsPage = lazy(() =>
 const ProjectPage = lazy(() =>
   import('../pages/project-page.tsx').then((m) => ({ default: m.ProjectPage })),
 );
+const FolderPage = lazy(() =>
+  import('../pages/folder-page.tsx').then((m) => ({ default: m.FolderPage })),
+);
 const SearchPage = lazy(() =>
   import('../pages/search-page.tsx').then((m) => ({ default: m.SearchPage })),
 );
@@ -131,6 +134,7 @@ export function buildRoutes(): RouteObject[] {
         // route placed before this tree.
         { path: '/', element: <AllArtifactsPage /> },
         { path: 'projects/:projectId', element: <ProjectPage /> },
+        { path: 'projects/:projectId/folders/:folderId', element: <FolderPage /> },
         { path: 'search', element: <SearchPage /> },
         { path: 'a/:artifactId', element: <ReviewPage /> },
         { path: 'a/:artifactId/v/:n', element: <ReviewPage /> },

@@ -37,11 +37,15 @@ function testHandles(path: string): boolean {
     );
 }
 
+/** The path of a project's folders, as `serveFolders` and the default here register it. */
+export const FOLDERS_PATH = `${API}/projects/:projectId/folders`;
+
 /**
  * Renders the app at `path` in a memory router, with fresh query state.
- * Serves `GET /me` and `GET /config/public` from the options, unless the test
- * registered its own handler for one of them before calling this. Queries do
- * not retry here, so error states show at once.
+ * Serves `GET /me` and `GET /config/public` from the options, and no folders
+ * for any project (`FOLDERS_PATH`), unless the test registered its own handler
+ * for one of them before calling this. Queries do not retry here, so error
+ * states show at once.
  */
 export function renderRoute(
   path: string,
@@ -58,6 +62,9 @@ export function renderRoute(
     testHandles(`${API}/config/public`)
       ? null
       : http.get(`${API}/config/public`, () => HttpResponse.json(config)),
+    testHandles(FOLDERS_PATH)
+      ? null
+      : http.get(FOLDERS_PATH, () => HttpResponse.json({ items: [] })),
   ].filter((handler) => handler !== null);
   for (const handler of defaults) ownHandlers.add(handler);
   if (defaults.length > 0) server.use(...defaults);
