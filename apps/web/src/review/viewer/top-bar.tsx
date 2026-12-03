@@ -37,6 +37,8 @@ export interface TopBarProps {
   onCustomWidth(width: number): void;
   compareHref: string;
   canComment: boolean;
+  /** The page shown takes no comments (a PDF): comment mode is off and cannot be turned on. */
+  viewOnly: boolean;
   commentMode: boolean;
   onCommentMode(): void;
   /** Whether the comments are showing: the docked panel, or the sheet on a phone. */
@@ -149,7 +151,9 @@ export function TopBar(p: TopBarProps) {
           </Link>
         </Button>
       )}
-      {p.canComment ? <CommentModeToggle on={p.commentMode} onToggle={p.onCommentMode} /> : null}
+      {p.canComment ? (
+        <CommentModeToggle on={p.commentMode} onToggle={p.onCommentMode} disabled={p.viewOnly} />
+      ) : null}
       <CommentsToggle open={p.commentsOpen} count={p.openCount} onToggle={p.onComments} />
       {p.phone ? null : (
         <Button

@@ -28,7 +28,9 @@ import type { ReviewComments } from './use-review-comments.ts';
  * and close button; `sheet` goes inside `CommentSheet`, which has them.
  * With `onStep`, the docked title row also steps to the previous and next
  * thread (the K and J keys). `footer` sits under the threads, such as the
- * name a share-link guest comments under.
+ * name a share-link guest comments under. While the frame shows a page that
+ * takes no comments (a PDF), a note says so in place of Add comment; the
+ * threads still list.
  */
 export function CommentPanel({
   c,
@@ -55,6 +57,7 @@ export function CommentPanel({
   const headingId = useId();
   const dock = variant === 'dock';
   const reconnecting = liveStatus === 'reconnecting';
+  const canAdd = c.permissions.canComment && !bridge.readOnly;
 
   /** Selects a thread and shows its pin, on its own page if the frame shows another. */
   const show = (id: string) => {
@@ -110,7 +113,7 @@ export function CommentPanel({
                 />
               </div>
             ) : null}
-            {c.permissions.canComment ? (
+            {canAdd ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -139,7 +142,7 @@ export function CommentPanel({
             items={filterItems}
           />
           {/* In the sheet its title row is the sheet's own, so Add comment sits by the filter. */}
-          {!dock && c.permissions.canComment ? (
+          {!dock && canAdd ? (
             <IconButton
               label={t('web.comments.add')}
               icon={<Plus />}
@@ -153,10 +156,10 @@ export function CommentPanel({
         </div>
       </div>
 
-      {bridge.annotator === 'missing' ? (
+      {bridge.readOnly || bridge.annotator === 'missing' ? (
         <p className="flex shrink-0 items-start gap-2 border-border border-b px-4 py-2.5 text-fg-muted text-sm">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          <span>{t('web.comments.noAnnotator')}</span>
+          <span>{t(bridge.readOnly ? 'web.comments.viewOnly' : 'web.comments.noAnnotator')}</span>
         </p>
       ) : null}
 
@@ -246,7 +249,8 @@ function ThreadList({
       <EmptyState
         icon={<MessageSquare />}
         title={t('web.comments.empty.title')}
-        description={t('web.comments.empty.body')}
+        // A page that takes no comments: the note above says why, so nothing asks for one.
+        description={bridge.readOnly ? undefined : t('web.comments.empty.body')}
       />
     );
   }

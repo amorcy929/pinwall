@@ -8,8 +8,19 @@ import { keysOf } from './shortcuts.ts';
  * the share viewer: comment mode, and the comments with their open count.
  */
 
-/** Comment mode, with its key in the tooltip; pressed, and filled with the accent, while on. */
-export function CommentModeToggle({ on, onToggle }: { on: boolean; onToggle(): void }) {
+/**
+ * Comment mode, with its key in the tooltip; pressed, and filled with the accent, while on.
+ * `disabled` while the page shown takes no comments (a PDF).
+ */
+export function CommentModeToggle({
+  on,
+  onToggle,
+  disabled = false,
+}: {
+  on: boolean;
+  onToggle(): void;
+  disabled?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <IconButton
@@ -19,6 +30,7 @@ export function CommentModeToggle({ on, onToggle }: { on: boolean; onToggle(): v
       tooltipSide="bottom"
       shortcut={keysOf('commentMode')}
       aria-pressed={on}
+      disabled={disabled}
       onClick={onToggle}
       className={cn(
         'text-fg-muted hover:text-fg',

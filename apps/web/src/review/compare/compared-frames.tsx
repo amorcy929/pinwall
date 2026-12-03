@@ -22,16 +22,28 @@ export interface ComparedFrame {
 }
 
 /**
+ * Why the frames' scrolling cannot be kept in step: a page has no annotator, so it neither
+ * reports nor follows (`no-annotator`), or a page is a PDF, which scrolls inside its viewer
+ * rather than the frame (`pdf`).
+ */
+export type NoSyncReason = 'no-annotator' | 'pdf';
+
+/**
  * The two versions' review frames, each from its own review grant, with their
  * scrolling kept in step: whichever frame the reviewer last pointed at or
  * focused (`lead`) leads, and the other follows by fractions, while `sync` is
- * on. `blocked`: a page has no annotator, so it neither reports nor follows.
+ * on. `blocked` says why that cannot be done, when it cannot.
  */
 export function useComparedFrames(
   artifactId: string,
   pair: { from: number; to: number },
   sync: boolean,
-): { from: ComparedFrame; to: ComparedFrame; lead(side: Side): void; blocked: boolean } {
+): {
+  from: ComparedFrame;
+  to: ComparedFrame;
+  lead(side: Side): void;
+  blocked: NoSyncReason | null;
+} {
   const [scroll] = useState(createScrollSync);
   const bridges = useRef<Partial<Record<Side, FrameBridge>>>({});
   const mirror = (side: Side) => (f: { x: number; y: number }) => {
@@ -64,7 +76,12 @@ export function useComparedFrames(
     from: { n: pair.from, grant: fromGrant, bridge: fromBridge },
     to: { n: pair.to, grant: toGrant, bridge: toBridge },
     lead: scroll.lead,
-    blocked: fromBridge.annotator === 'missing' || toBridge.annotator === 'missing',
+    blocked:
+      fromBridge.annotator === 'missing' || toBridge.annotator === 'missing'
+        ? 'no-annotator'
+        : fromBridge.readOnly || toBridge.readOnly
+          ? 'pdf'
+          : null,
   };
 }
 
@@ -104,8 +121,14 @@ export function ComparedFrameView({
   );
 }
 
-/** A quiet line at the foot of the pages: scrolling cannot be kept in step. */
-export function NoSyncNote({ className }: { className?: string }): ReactNode {
+/** A quiet line at the foot of the pages: scrolling cannot be kept in step, and why. */
+export function NoSyncNote({
+  reason,
+  className,
+}: {
+  reason: NoSyncReason;
+  className?: string;
+}): ReactNode {
   const { t } = useTranslation();
   return (
     <p
@@ -114,7 +137,7 @@ export function NoSyncNote({ className }: { className?: string }): ReactNode {
         className,
       )}
     >
-      {t('web.compare.noSync')}
+      {t(reason === 'pdf' ? 'web.compare.noSyncPdf' : 'web.compare.noSync')}
     </p>
   );
 }

@@ -149,7 +149,7 @@ export function OverlayView({
           <ChevronsLeftRight />
         </div>
       </div>
-      {frames.blocked ? <NoSyncNote /> : null}
+      {frames.blocked !== null ? <NoSyncNote reason={frames.blocked} /> : null}
     </div>
   );
 }

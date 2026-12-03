@@ -22,6 +22,7 @@ import { type ReviewComments, useReviewComments } from './use-review-comments.ts
 const PREF = 'pinwall:comment-filter:usr_1';
 const NO_ANNOTATOR =
   "This page blocks Pinwall's comment helper, so comments can only be pinned to a spot on the screen, and they don't move when the page scrolls.";
+const VIEW_ONLY = 'PDFs are view-only: no pins or comments.';
 
 const ME = fx.me({ id: 'usr_1', name: 'Ada' });
 const ada = { type: 'member', user_id: 'usr_1', name: 'Ada' } as const;
@@ -138,6 +139,7 @@ function Harness({
 
 function stubBridge(o: {
   annotator?: FrameBridge['annotator'];
+  readOnly?: boolean;
   placements?: Record<string, PinPlacement>;
 }): FrameBridge {
   return {
@@ -147,6 +149,7 @@ function stubBridge(o: {
     loading: false,
     annotator: o.annotator ?? 'ready',
     topPage: '',
+    readOnly: o.readOnly ?? false,
     placement: (pin) => o.placements?.[pin.id] ?? 'placed',
     focus: vi.fn(),
     navigate: vi.fn(),
@@ -161,6 +164,7 @@ function setup(
     filter?: 'open' | 'resolved' | 'all';
     permissions?: Permissions;
     annotator?: FrameBridge['annotator'];
+    readOnly?: boolean;
     placements?: Record<string, PinPlacement>;
     liveStatus?: StreamStatus;
     footer?: ReactNode;
@@ -689,6 +693,30 @@ test('the overlay notice appears when the annotator is missing', async () => {
   await card('Comment 1 by Ada');
   expect(screen.queryByText(NO_ANNOTATOR)).not.toBeInTheDocument();
   expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+});
+
+test('a view-only page says so where Add comment would be, and its threads still list', async () => {
+  setup({ readOnly: true, placements: { t1: 'detached' } });
+  const panel = await screen.findByRole('region', { name: 'Comments' });
+  await card('Comment 1 by Ada');
+  expect(within(panel).getByText(VIEW_ONLY)).toBeInTheDocument();
+  expect(within(panel).queryByRole('button', { name: 'Add comment' })).toBeNull();
+  expect(cardNames()).toEqual(['Comment 1 by Ada', 'Comment 3 by Lan']);
+  expect(screen.queryByText(NO_ANNOTATOR)).not.toBeInTheDocument();
+});
+
+test('with no threads, a view-only page does not ask for a comment', async () => {
+  const pdf = setup({ threads: [], readOnly: true });
+  expect(await screen.findByText('No comments yet')).toBeInTheDocument();
+  expect(screen.getByText(VIEW_ONLY)).toBeInTheDocument();
+  expect(screen.queryByText(/Press C or choose Add comment/)).not.toBeInTheDocument();
+  pdf.unmount();
+
+  // Back on a page that takes comments, the button is there again.
+  setup({ threads: [] });
+  expect(await screen.findByText('No comments yet')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add comment' })).toBeInTheDocument();
+  expect(screen.queryByText(VIEW_ONLY)).not.toBeInTheDocument();
 });
 
 test('a footer sits under the threads', async () => {

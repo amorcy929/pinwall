@@ -37,7 +37,7 @@ export function SideBySide({
           onLead={() => frames.lead(side)}
         />
       ))}
-      {sync && frames.blocked ? <NoSyncNote /> : null}
+      {sync && frames.blocked !== null ? <NoSyncNote reason={frames.blocked} /> : null}
     </div>
   );
 }

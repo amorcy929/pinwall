@@ -11,35 +11,40 @@ let frames = 0;
  * what the viewer posted to `win` since this call, oldest first: a new
  * document in the same frame window gets a new `simFrame`. `postMessage` on
  * `win` is replaced by a spy, so nothing is delivered to the frame itself.
+ * With `readOnly`, the page is one that takes no comments (Pinwall's PDF
+ * viewer): `ready` says so, and so does `navigated` unless told otherwise.
  */
 export function simFrame(
   win: Window,
-  o: { page?: string; frameId?: string } = {},
+  o: { page?: string; frameId?: string; readOnly?: boolean } = {},
 ): {
   ready(): void;
   picked(a: Anchor, client?: { x: number; y: number }): void;
   placed(r: { id: string; found: boolean; via?: 'quote' | 'dom' | 'position' }[]): void;
   pinClicked(id: string): void;
-  navigated(page: string): void;
+  navigated(page: string, n?: { readOnly?: boolean }): void;
   scrolled(x: number, y: number): void;
   received(): ViewerToPageMessage[];
 } {
   frames += 1;
   const frameId = o.frameId ?? `frame-${frames}`;
   let page = o.page ?? '';
+  let readOnly = o.readOnly === true;
+  const flag = () => (readOnly ? { readOnly: true } : {});
   const spy = vi.spyOn(win, 'postMessage').mockImplementation(() => {});
   const since = spy.mock.calls.length;
   const post = (data: object) =>
     fireEvent(window, new MessageEvent('message', { data: { pinwall: 1, ...data }, source: win }));
   return {
-    ready: () => post({ type: 'ready', page, frameId }),
+    ready: () => post({ type: 'ready', page, frameId, ...flag() }),
     picked: (anchor, client) =>
       post({ type: 'anchor-picked', anchor, frameId, ...(client ? { client } : {}) }),
     placed: (results) => post({ type: 'anchors-placed', results, frameId }),
     pinClicked: (id) => post({ type: 'pin-clicked', id }),
-    navigated: (next) => {
+    navigated: (next, n) => {
       page = next;
-      post({ type: 'navigated', page, frameId });
+      readOnly = n?.readOnly ?? readOnly;
+      post({ type: 'navigated', page, frameId, ...flag() });
     },
     scrolled: (x, y) => post({ type: 'scrolled', frameId, x, y }),
     received: () => spy.mock.calls.slice(since).map((call) => call[0] as ViewerToPageMessage),

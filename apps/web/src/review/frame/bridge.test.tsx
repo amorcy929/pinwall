@@ -60,6 +60,8 @@ function Harness({ base = BASE, box = BOX, pins = PINS, mode = 'browse', ...o }:
   );
 }
 
+type SimOptions = Parameters<typeof simFrame>[1];
+
 function setup(props: HarnessProps = {}) {
   const handlers = { onPicked: vi.fn(), onPinClicked: vi.fn(), onScrolled: vi.fn() };
   const first = { ...handlers, ...props };
@@ -69,9 +71,9 @@ function setup(props: HarnessProps = {}) {
     ...handlers,
     frame,
     /** The annotator of the document the content frame shows now. */
-    top: (o?: { page?: string; frameId?: string }) => simFrame(frame().contentWindow as Window, o),
+    top: (o?: SimOptions) => simFrame(frame().contentWindow as Window, o),
     /** The annotator of a new frame inside the content frame's document. */
-    nested: (o?: { page?: string; frameId?: string }) => simFrame(nestedWindow(frame()), o),
+    nested: (o?: SimOptions) => simFrame(nestedWindow(frame()), o),
     annotator: () => frame().closest('[data-annotator]')?.getAttribute('data-annotator'),
     overlay: () => document.querySelector('[data-point-overlay]'),
     rerender: (next: HarnessProps) => view.rerender(<Harness {...first} {...next} />),
@@ -495,6 +497,63 @@ test('the point overlay pins comments by position', () => {
   s.rerender({ mode: 'browse' });
   expect(screen.queryByRole('button', { name: 'Pin a comment to a spot on the page' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Comment 3' })).toBeInTheDocument();
+});
+
+test('a read-only top page is read-only until a page that takes comments is announced', () => {
+  vi.useFakeTimers();
+  const s = setup();
+  expect(current.readOnly).toBe(false);
+  const pdf = s.top({ page: 'report.pdf', frameId: 'top', readOnly: true });
+  pdf.ready();
+  fireEvent.load(s.frame());
+  act(() => vi.advanceTimersByTime(READY_TIMEOUT_MS * 2));
+  expect(current.readOnly).toBe(true);
+  expect(s.annotator()).toBe('ready');
+  // No overlay stands in for an annotator: the page has one, and takes no comments.
+  s.rerender({ mode: 'comment' });
+  expect(s.overlay()).toBeNull();
+  // Whatever such a frame says it picked, nothing is picked.
+  pdf.picked(textAnchor('report.pdf'), { x: 1, y: 2 });
+  expect(s.onPicked).not.toHaveBeenCalled();
+
+  // It is never told comment mode is on.
+  const modes = (frame: { received(): { type: string }[] }) =>
+    frame
+      .received()
+      .filter((m): m is { type: 'set-mode'; mode: string } => m.type === 'set-mode')
+      .map((m) => m.mode);
+  expect(modes(pdf)).toEqual(['browse', 'browse']);
+
+  // A frame inside an HTML page that shows a PDF does not make the page read-only.
+  const html = s.top({ page: '', frameId: 'top-2' });
+  html.ready();
+  const inner = s.nested({ page: 'inner.pdf', readOnly: true });
+  inner.ready();
+  expect(current.readOnly).toBe(false);
+  expect(modes(html)).toEqual(['comment']);
+  expect(modes(inner)).toEqual(['browse']);
+  html.picked(textAnchor(''), { x: 1, y: 2 });
+  expect(s.onPicked).toHaveBeenCalledTimes(1);
+
+  // A same-document move onto a read-only page, and back: the mode follows.
+  html.navigated('report.pdf', { readOnly: true });
+  expect(current.readOnly).toBe(true);
+  html.navigated('', { readOnly: false });
+  expect(current.readOnly).toBe(false);
+  expect(modes(html)).toEqual(['comment', 'browse', 'comment']);
+});
+
+test('a read-only page followed by one without an annotator is not read-only', () => {
+  vi.useFakeTimers();
+  const s = setup();
+  s.top({ page: 'report.pdf', readOnly: true }).ready();
+  expect(current.readOnly).toBe(true);
+  // The reviewer opens a page whose own policy blocks the annotator: the overlay takes comments.
+  act(() => current.navigate('blocked.html'));
+  fireEvent.load(s.frame());
+  act(() => vi.advanceTimersByTime(READY_TIMEOUT_MS));
+  expect(s.annotator()).toBe('missing');
+  expect(current.readOnly).toBe(false);
 });
 
 test('scroll messages come only from the top content window', () => {

@@ -305,6 +305,10 @@ function Review({
     onPicked,
     onPinClicked,
   });
+  // A page that takes no comments (a PDF) has no comment mode: it goes off, and stays off until
+  // the frame shows a page that takes comments.
+  const viewOnly = bridge.readOnly;
+  if (viewOnly && commentMode) setCommentMode(false);
 
   // `?comment=<id>`: select that thread once the threads are read, then show its pin.
   const deepLink = searchParams.get('comment');
@@ -360,7 +364,7 @@ function Review({
     if (n === current && view.follow) view.switchNow();
     else void navigate(reviewPath(artifactId, n === current ? null : n));
   };
-  const toggleCommentMode = () => setCommentMode((on) => !on);
+  const toggleCommentMode = () => setCommentMode((on) => !on && !viewOnly);
   const toggleComments = () => {
     if (phone) setSheetOpen((open) => !open);
     else setPanelPref(panelPref === 'open' ? 'closed' : 'open');
@@ -408,7 +412,10 @@ function Review({
   };
 
   const actions: Record<ReviewAction, { run(): void; enabled: boolean }> = {
-    commentMode: { run: toggleCommentMode, enabled: !full && permissions.canComment },
+    commentMode: {
+      run: toggleCommentMode,
+      enabled: !full && permissions.canComment && !viewOnly,
+    },
     togglePanel: { run: toggleComments, enabled: !full },
     nextThread: { run: () => step(1), enabled: true },
     prevThread: { run: () => step(-1), enabled: true },
@@ -522,7 +529,7 @@ function Review({
         variant={layout}
         liveStatus={liveStatus}
         onAddComment={() => {
-          setCommentMode(true);
+          setCommentMode(!viewOnly);
           setSheetOpen(false);
         }}
         onClose={() => (phone ? setSheetOpen(false) : setPanelPref('closed'))}
@@ -562,6 +569,7 @@ function Review({
           onCustomWidth={chooseCustomWidth}
           compareHref={compareHref}
           canComment={permissions.canComment}
+          viewOnly={viewOnly}
           commentMode={commentMode}
           onCommentMode={toggleCommentMode}
           commentsOpen={phone ? sheetOpen : panelPref === 'open'}

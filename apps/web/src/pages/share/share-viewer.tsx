@@ -288,6 +288,10 @@ export function ShareViewer({
     onPicked,
     onPinClicked,
   });
+  // A page that takes no comments (a PDF) has no comment mode: it goes off, and stays off until
+  // the frame shows a page that takes comments.
+  const viewOnly = bridge.readOnly;
+  if (viewOnly && commentMode) setCommentMode(false);
 
   // Live updates. What the link shows is the server's to say: read the info again.
   const refresh = (o: { threads: boolean }) => {
@@ -313,10 +317,10 @@ export function ShareViewer({
   });
 
   // Actions, shared by the controls and the keys.
-  const toggleCommentMode = () => setCommentMode((on) => !on);
+  const toggleCommentMode = () => setCommentMode((on) => !on && !viewOnly);
   const addComment = () => {
     setSheetOpen(false);
-    withName(true, () => setCommentMode(true));
+    withName(true, () => setCommentMode(!viewOnly));
   };
   const toggleComments = () => {
     if (phone) setSheetOpen((open) => !open);
@@ -337,7 +341,7 @@ export function ShareViewer({
     }
   };
   useShortcuts([
-    { keys: keysOf('commentMode'), run: toggleCommentMode, enabled: comments },
+    { keys: keysOf('commentMode'), run: toggleCommentMode, enabled: comments && !viewOnly },
     { keys: keysOf('escape'), run: pressEscape, enabled: c.draft !== null || mode === 'comment' },
   ]);
 
@@ -384,6 +388,7 @@ export function ShareViewer({
       <ShareBar
         info={info}
         comments={comments}
+        viewOnly={viewOnly}
         commentMode={commentMode}
         onCommentMode={toggleCommentMode}
         commentsOpen={phone ? sheetOpen : panelPref === 'open'}
@@ -461,6 +466,7 @@ export function ShareViewer({
 function ShareBar({
   info,
   comments,
+  viewOnly,
   commentMode,
   onCommentMode,
   commentsOpen,
@@ -469,6 +475,8 @@ function ShareBar({
 }: {
   info: ShareInfo;
   comments: boolean;
+  /** The page shown takes no comments (a PDF). */
+  viewOnly: boolean;
   commentMode: boolean;
   onCommentMode(): void;
   commentsOpen: boolean;
@@ -506,7 +514,9 @@ function ShareBar({
           <span className="max-md:sr-only">{t('web.share.viewer.openOriginal')}</span>
         </a>
       </Button>
-      {comments ? <CommentModeToggle on={commentMode} onToggle={onCommentMode} /> : null}
+      {comments ? (
+        <CommentModeToggle on={commentMode} onToggle={onCommentMode} disabled={viewOnly} />
+      ) : null}
       {comments ? (
         <CommentsToggle open={commentsOpen} count={openCount} onToggle={onComments} />
       ) : null}

@@ -541,6 +541,45 @@ test('a page without the annotator says how comments work, once', async () => {
   expect(notices.filter((n) => !n.closest('.sr-only'))).toHaveLength(1);
 });
 
+test('a PDF takes no comment mode; a page of the version that takes comments brings it back', async () => {
+  serveReview({ threads: [cmtA] });
+  const { user } = renderRoute('/a/art_1', { me: reviewer });
+  const frame = await frameOf(3);
+  const toggle = () => screen.getByRole('button', { name: 'Comment mode' });
+  // Comment mode was on when the PDF viewer announced itself: it goes off and stays off.
+  await user.keyboard('c');
+  expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+  const pdf = simFrame(frame.contentWindow as Window, { page: 'report.pdf', readOnly: true });
+  pdf.ready();
+  await waitFor(() => expect(toggle()).toBeDisabled());
+  expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+  // The viewer page is never told comment mode is on.
+  const modes = pdf.received().filter((m) => m.type === 'set-mode');
+  expect(modes).not.toEqual([]);
+  expect(modes.every((m) => m.mode === 'browse')).toBe(true);
+  await user.keyboard('c');
+  expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.queryByText(t('web.review.hint.annotator'))).not.toBeInTheDocument();
+  // The panel says why, where Add comment was, and still lists the version's threads.
+  const comments = panel();
+  if (comments === null) throw new Error('The comment panel is not open');
+  expect(within(comments).getByText(t('web.comments.viewOnly'))).toBeInTheDocument();
+  expect(within(comments).queryByRole('button', { name: 'Add comment' })).toBeNull();
+  expect(await within(comments).findByText('Bigger heading')).toBeInTheDocument();
+  // No overlay stands in for the annotator over the viewer.
+  expect(document.querySelector('[data-point-overlay]')).toBeNull();
+
+  // The frame moves on to an HTML page of the same version: comments are back.
+  const page = sim(frame);
+  page.ready();
+  await waitFor(() => expect(toggle()).toBeEnabled());
+  expect(within(comments).queryByText(t('web.comments.viewOnly'))).not.toBeInTheDocument();
+  expect(within(comments).getByRole('button', { name: 'Add comment' })).toBeInTheDocument();
+  await user.keyboard('c');
+  expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+  expect(page.received()).toContainEqual({ pinwall: 1, type: 'set-mode', mode: 'comment' });
+});
+
 test('loading, error and gone states', async () => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {

@@ -70,6 +70,12 @@ export interface FrameBridge {
   annotator: AnnotatorState;
   /** The page the top content frame shows, as its annotator last named it (or as asked). */
   topPage: string;
+  /**
+   * The top content frame's annotator last named a page that takes no comments (Pinwall's PDF
+   * viewer): there is no comment mode on it. False once a page that takes comments is named,
+   * or once the frame turns out to have no annotator.
+   */
+  readOnly: boolean;
   placement(pin: { id: string; anchor: Anchor }): PinPlacement;
   focus(id: string): void;
   navigate(page: string): void;
@@ -80,6 +86,8 @@ export interface FrameBridge {
 interface FrameRecord {
   readonly frameId: string;
   readonly page: string;
+  /** Its page takes no comments: anything it says it picked is ignored. */
+  readonly readOnly: boolean;
   /** The latest `anchors-placed`: pin id → found. */
   readonly results: ReadonlyMap<string, boolean>;
   /** The anchors last sent to it, serialized, so an unchanged list is not sent again. */
@@ -91,6 +99,7 @@ interface Snapshot {
   readonly loading: boolean;
   readonly annotator: AnnotatorState;
   readonly topPage: string;
+  readonly readOnly: boolean;
   readonly frames: readonly FrameRecord[];
 }
 
@@ -173,6 +182,7 @@ class Bridge {
       loading: true,
       annotator: 'waiting',
       topPage: page,
+      readOnly: false,
       frames: [],
     };
   }
@@ -208,7 +218,7 @@ class Bridge {
     if (pinsChanged) this.pinsKey = keyOf(opts.pins);
     if (!modeChanged && !pinsChanged) return;
     for (const [win, rec] of this.live()) {
-      if (modeChanged) postTo(win, this.modeMessage());
+      if (modeChanged) postTo(win, this.modeMessage(rec));
       if (pinsChanged) this.sendAnchors(win, rec);
     }
   }
@@ -257,7 +267,7 @@ class Bridge {
     }
     this.missingTimer = setTimeout(() => {
       this.missingTimer = undefined;
-      this.publish({ annotator: 'missing' });
+      this.publish({ annotator: 'missing', readOnly: false });
     }, READY_TIMEOUT_MS);
     this.publish({ loading: false, annotator: 'waiting' });
   };
@@ -319,7 +329,7 @@ class Bridge {
     const win = event.source as Window;
     const top = win === root;
     if (msg.type === 'ready') {
-      this.onReady(win, top, msg.page, msg.frameId);
+      this.onReady(win, top, msg.page, msg.frameId, msg.readOnly === true);
       return;
     }
     // Everything else comes only from a window that announced itself, under its own frame id.
@@ -327,11 +337,19 @@ class Bridge {
     if (rec === undefined || ('frameId' in msg && msg.frameId !== rec.frameId)) return;
     switch (msg.type) {
       case 'navigated': {
-        const next = { frameId: rec.frameId, page: msg.page, results: new Map(), sent: '' };
+        const readOnly = msg.readOnly === true;
+        const next = {
+          frameId: rec.frameId,
+          page: msg.page,
+          readOnly,
+          results: new Map(),
+          sent: '',
+        };
         this.frames.set(win, next);
+        if (readOnly !== rec.readOnly) postTo(win, this.modeMessage(next));
         this.sendAnchors(win, next);
         this.focusPending(win, msg.page);
-        this.publish(top ? { topPage: msg.page } : {});
+        this.publish(top ? { topPage: msg.page, readOnly } : {});
         break;
       }
       case 'anchors-placed':
@@ -342,7 +360,7 @@ class Bridge {
         this.publish({});
         break;
       case 'anchor-picked':
-        if (this.opts.mode !== 'comment') return;
+        if (this.opts.mode !== 'comment' || rec.readOnly) return;
         this.opts.onPicked?.({
           anchor: msg.anchor,
           frameId: msg.frameId,
@@ -359,14 +377,20 @@ class Bridge {
     }
   };
 
-  private onReady(win: Window, top: boolean, page: string, frameId: string): void {
+  private onReady(
+    win: Window,
+    top: boolean,
+    page: string,
+    frameId: string,
+    readOnly: boolean,
+  ): void {
     if (!this.frames.has(win) && this.frames.size >= MAX_FRAMES) {
       this.prune();
       if (this.frames.size >= MAX_FRAMES) return;
     }
-    const rec = { frameId, page, results: new Map(), sent: '' };
+    const rec = { frameId, page, readOnly, results: new Map(), sent: '' };
     this.frames.set(win, rec);
-    postTo(win, this.modeMessage());
+    postTo(win, this.modeMessage(rec));
     this.sendAnchors(win, rec);
     this.focusPending(win, page);
     if (!top) {
@@ -377,7 +401,7 @@ class Bridge {
     if (this.loadAnswered) this.readyAhead = true;
     else this.loadAnswered = true;
     this.clearMissing();
-    this.publish({ annotator: 'ready', topPage: page });
+    this.publish({ annotator: 'ready', topPage: page, readOnly });
   }
 
   /** Sends `win` the anchors of its page, unless it has them already. */
@@ -404,8 +428,9 @@ class Bridge {
     }
   }
 
-  private modeMessage(): ViewerToPageMessage {
-    return { pinwall: 1, type: 'set-mode', mode: this.opts.mode };
+  /** The mode for the frame of `rec`: browse on a page that takes no comments, whatever it is. */
+  private modeMessage(rec: FrameRecord): ViewerToPageMessage {
+    return { pinwall: 1, type: 'set-mode', mode: rec.readOnly ? 'browse' : this.opts.mode };
   }
 
   private pin(id: string): ViewerPin | undefined {
@@ -524,6 +549,7 @@ export function useFrameBridge(baseUrl: string, o: FrameBridgeOptions): FrameBri
       loading: s.loading,
       annotator: s.annotator,
       topPage: s.topPage,
+      readOnly: s.readOnly,
       placement: (pin: { id: string; anchor: Anchor }) => placementOf(s, pin),
       focus: bridge.focus,
       navigate: bridge.navigate,

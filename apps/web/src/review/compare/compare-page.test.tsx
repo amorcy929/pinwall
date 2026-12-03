@@ -168,6 +168,24 @@ test('side by side mirrors scrolling from the frame under the pointer', async ()
   expect(scrollsTo(right.received())).toHaveLength(1);
 });
 
+test('side by side shows PDFs in their viewers and says scrolling cannot follow them', async () => {
+  serveCompare();
+  renderRoute('/a/art_1/compare?from=2&to=3&view=side', { me: reviewer });
+  const left = simFrame((await frameOf(2)).contentWindow as Window, {
+    page: 'report.pdf',
+    readOnly: true,
+  });
+  const right = simFrame((await frameOf(3)).contentWindow as Window);
+  left.ready();
+  right.ready();
+  expect(await screen.findByText(t('web.compare.noSyncPdf'), {}, TIMEOUT)).toBeInTheDocument();
+  expect(screen.queryByText(t('web.compare.noSync'))).not.toBeInTheDocument();
+  // Nothing breaks: the other page still leads and follows as it can.
+  fireEvent.pointerEnter(screen.getByRole('region', { name: 'v3' }));
+  right.scrolled(0, 0.5);
+  expect(scrollsTo(left.received())).toEqual([{ pinwall: 1, type: 'scroll-to', x: 0, y: 0.5 }]);
+});
+
 test('the overlay slider moves with keyboard and pointer', async () => {
   serveCompare();
   const { user } = renderRoute('/a/art_1/compare?from=2&to=3&view=overlay', { me: reviewer });

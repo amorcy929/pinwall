@@ -357,6 +357,26 @@ test('guests comment under their name', async () => {
   expect(localStorage.getItem('pinwall:guest-name')).toBe('Lan Anh');
 });
 
+test('a shared PDF takes no comments, and says so', async () => {
+  serveShare({ info: pricing(3), threads: [sharedThread({ id: 'cmt_1', body: 'Older note' })] });
+  const { user } = renderRoute('/s/tok', { me: null });
+  const top = simFrame((await frameOf(3)).contentWindow as Window, {
+    page: 'report.pdf',
+    readOnly: true,
+  });
+  top.ready();
+  const toggle = await screen.findByRole('button', { name: 'Comment mode' }, TIMEOUT);
+  await waitFor(() => expect(toggle).toBeDisabled(), TIMEOUT);
+  await user.keyboard('c');
+  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const panel = screen.getByRole('region', { name: 'Comments' });
+  expect(within(panel).getByText(t('web.comments.viewOnly'))).toBeInTheDocument();
+  expect(within(panel).queryByRole('button', { name: 'Add comment' })).toBeNull();
+  expect(await within(panel).findByText('Older note', {}, TIMEOUT)).toBeInTheDocument();
+  // Nothing asked for a name: there is nothing to sign.
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
 test('a first pick asks for the name, then opens the composer there', async () => {
   const s = serveShare({ info: pricing(3) });
   const { user } = renderRoute('/s/tok', { me: null });
