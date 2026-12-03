@@ -148,6 +148,8 @@ jobs:
         run: |
           docker run --rm --entrypoint sh pinwall:ci-amd64 -c \
             'test -s /app/THIRD_PARTY_NOTICES && grep -q "^hono " /app/THIRD_PARTY_NOTICES && ! command -v npm'
+          docker run --rm --entrypoint sh pinwall:ci-amd64 -c \
+            'test -s /app/pdf-viewer/viewer.mjs && grep -q "^pdfjs-dist " /app/THIRD_PARTY_NOTICES'
           [ "$(docker run --rm --entrypoint id pinwall:ci-amd64 -u)" = 10001 ]
 
       - name: Show container logs after a failure

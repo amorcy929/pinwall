@@ -1,14 +1,17 @@
 /*
  * The license check and the third-party notices.
  *
- * What ships (the server bundle, the SPA, the annotator script and the runtime node_modules of
- * the image) may use only the licenses in SHIPPED_ALLOWED. Packages that only build or test
- * Pinwall may also use MPL-2.0. Anything else needs an entry, with a reason, in
+ * What ships (the server bundle, the SPA, the annotator script, the PDF viewer and the runtime
+ * node_modules of the image) may use only the licenses in SHIPPED_ALLOWED. Packages that only
+ * build or test Pinwall may also use MPL-2.0. Anything else needs an entry, with a reason, in
  * tools/license-exceptions.json.
  *
- * Which packages ship is read from the builds themselves: the esbuild metafiles of the server and
- * the annotator, and the modules in the SPA's output chunks. A package that is installed but not
- * in any of them is build- or test-only.
+ * Which packages ship is read from the builds themselves: the esbuild metafiles of the server, the
+ * annotator and the PDF viewer (with the files the viewer copies from pdfjs-dist), and the
+ * modules in the SPA's output chunks. A package that is installed but not in any of them is
+ * build- or test-only. Some files the PDF viewer copies (character maps, fonts, decoders) are
+ * under licenses of their own, which the build names beside them: each must be allowed too, and
+ * its text joins the package's in the notices.
  *
  *   tsx src/licenses.ts check
  *   tsx src/licenses.ts notices --out <file> [--runtime-dir <dir>]
@@ -40,8 +43,18 @@ export const SHIPPED_ALLOWED: ReadonlySet<string> = new Set([
 export const BUILD_ONLY_ALLOWED: ReadonlySet<string> = new Set([...SHIPPED_ALLOWED, 'MPL-2.0']);
 
 /** Where a package ends up, in the order notices list them. */
-const SHIPMENTS = ['server', 'web', 'annotator', 'runtime'] as const;
+const SHIPMENTS = ['server', 'web', 'annotator', 'pdf-viewer', 'runtime'] as const;
 type Shipment = (typeof SHIPMENTS)[number];
+
+/** A license file that covers part of a shipped package beyond the package's own license. */
+export interface PartLicense {
+  /** The license file, as an absolute path. */
+  file: string;
+  /** Its SPDX expression. */
+  license: string;
+  /** What of the package it covers, in a few words. */
+  covers: string;
+}
 
 export interface PackageInfo {
   name: string;
@@ -49,6 +62,8 @@ export interface PackageInfo {
   license: string | null;
   dir: string;
   shippedIn: Shipment[];
+  /** Parts of the package that ship under licenses of their own. */
+  parts?: PartLicense[];
 }
 
 type Located = Omit<PackageInfo, 'shippedIn'>;
@@ -169,7 +184,18 @@ function byNameAndVersion(a: Located, b: Located): number {
   return a.version < b.version ? -1 : a.version > b.version ? 1 : 0;
 }
 
-/** One entry per name and version, joining where each was found. */
+/** `known`'s parts with those of `more` it lacks, by file; undefined when neither has any. */
+function mergeParts(
+  known: PartLicense[] | undefined,
+  more: PartLicense[] | undefined,
+): PartLicense[] | undefined {
+  if (more === undefined || more.length === 0) return known;
+  const parts = [...(known ?? [])];
+  for (const part of more) if (!parts.some((p) => p.file === part.file)) parts.push(part);
+  return parts;
+}
+
+/** One entry per name and version, joining where each was found and its parts. */
 function mergePackages(packages: PackageInfo[]): PackageInfo[] {
   const merged = new Map<string, PackageInfo>();
   for (const pkg of packages) {
@@ -178,8 +204,15 @@ function mergePackages(packages: PackageInfo[]): PackageInfo[] {
       known.shippedIn = SHIPMENTS.filter(
         (where) => known.shippedIn.includes(where) || pkg.shippedIn.includes(where),
       );
+      const parts = mergeParts(known.parts, pkg.parts);
+      if (parts !== undefined) known.parts = parts;
     } else {
-      merged.set(packageKey(pkg), { ...pkg, shippedIn: [...pkg.shippedIn] });
+      const parts = mergeParts(undefined, pkg.parts);
+      merged.set(packageKey(pkg), {
+        ...pkg,
+        shippedIn: [...pkg.shippedIn],
+        ...(parts === undefined ? {} : { parts }),
+      });
     }
   }
   return [...merged.values()].sort(byNameAndVersion);
@@ -275,9 +308,19 @@ async function runtimeFolderPackages(nodeModules: string): Promise<Located[]> {
   return found;
 }
 
+/** What the server build writes to `apps/server/.build/bundles.json`; paths are repo-relative. */
+interface Bundles {
+  server: string[];
+  annotator: string[];
+  pdfViewer: string[];
+  pdfViewerLicenses: PartLicense[];
+}
+
 /**
  * The packages that ship, with where each ends up:
- * - `server` and `annotator`: the inputs of the two esbuild bundles (`apps/server/.build/bundles.json`);
+ * - `server`, `annotator` and `pdf-viewer`: the inputs of the esbuild bundles, and the files the
+ *   PDF viewer copies (`apps/server/.build/bundles.json`), with the license files that cover
+ *   parts of what the viewer copies as the parts of the package each file is in;
  * - `web`: the modules in the SPA's chunks (`apps/web/.build/modules.json`), and `tailwindcss`,
  *   which is compiled into the SPA's CSS without being a module of any chunk;
  * - `runtime`: every package under `o.runtimeDir`, else better-sqlite3 and its production
@@ -287,11 +330,16 @@ export async function shippedPackages(
   root: string,
   o: { runtimeDir?: string } = {},
 ): Promise<PackageInfo[]> {
-  const bundles = await readBuildOutput<{ server: string[]; annotator: string[] }>(
+  const bundles = await readBuildOutput<Bundles>(
     root,
     'apps/server/.build/bundles.json',
     '@pinwall/server',
   );
+  if (!Array.isArray(bundles.pdfViewer) || !Array.isArray(bundles.pdfViewerLicenses)) {
+    throw new Error(
+      'apps/server/.build/bundles.json names no PDF viewer; run `pnpm build` (@pinwall/server) first',
+    );
+  }
   const webModules = await readBuildOutput<string[]>(
     root,
     'apps/web/.build/modules.json',
@@ -312,7 +360,14 @@ export async function shippedPackages(
   };
   await modulesOf(bundles.server, 'server');
   await modulesOf(bundles.annotator, 'annotator');
+  await modulesOf(bundles.pdfViewer, 'pdf-viewer');
   await modulesOf(webModules, 'web');
+  for (const part of bundles.pdfViewerLicenses) {
+    const file = moduleFile(root, part.file);
+    const pkg = await locate(file, cache);
+    if (!pkg) throw new Error(`cannot tell which package ${part.file} belongs to`);
+    found.push({ ...pkg, shippedIn: ['pdf-viewer'], parts: [{ ...part, file }] });
+  }
 
   const tailwind = await locate(
     join(root, 'apps/web', NODE_MODULES, 'tailwindcss', 'package.json'),
@@ -373,8 +428,9 @@ function exceptionFor(pkg: Located, exceptions: LicenseExceptions) {
 
 /**
  * What is wrong with the licenses, one problem per line; empty when all is well. Shipped packages
- * must be on SHIPPED_ALLOWED; any other installed package may also be MPL-2.0. An exception allows
- * a package only while it declares the license the exception names.
+ * must be on SHIPPED_ALLOWED, and so must the license of each of their parts; any other installed
+ * package may also be MPL-2.0. An exception allows a package only while it declares the license
+ * the exception names; it never covers a part.
  */
 export function checkLicenses(
   shipped: PackageInfo[],
@@ -403,6 +459,14 @@ export function checkLicenses(
     );
   };
   for (const pkg of shipped) check(pkg, SHIPPED_ALLOWED, `shipped in ${pkg.shippedIn.join(', ')}`);
+  for (const pkg of shipped) {
+    for (const part of pkg.parts ?? []) {
+      if (satisfiesLicense(part.license, SHIPPED_ALLOWED)) continue;
+      problems.push(
+        `${packageKey(pkg)}: ${part.license} is not allowed for its ${part.covers} (shipped in ${pkg.shippedIn.join(', ')})`,
+      );
+    }
+  }
   for (const pkg of installed) check(pkg, BUILD_ONLY_ALLOWED, 'build or test only');
   return problems;
 }
@@ -416,13 +480,18 @@ const NOTICE_FILE = /^notice/i;
 /** Files named like a license that are code or data, not text. */
 const NOT_TEXT = /\.(?:[cm]?[jt]s|json|map|html|css|ya?ml)$/i;
 
+/** The text of a license or notice file, with its line endings as `\n` and no blank edges. */
+async function textOf(file: string): Promise<string> {
+  return (await readFile(file, 'utf8')).replace(/\r\n?/g, '\n').trim();
+}
+
 /** The texts of the package's files whose names match `pattern`, in name order. */
 async function textsOf(dir: string, pattern: RegExp): Promise<string[]> {
   const names = (await readdir(dir)).filter((n) => pattern.test(n) && !NOT_TEXT.test(n)).sort();
   const texts: string[] = [];
   for (const name of names) {
     if (!(await stat(join(dir, name))).isFile()) continue;
-    const text = (await readFile(join(dir, name), 'utf8')).replace(/\r\n?/g, '\n').trim();
+    const text = await textOf(join(dir, name));
     if (text) texts.push(text);
   }
   return texts;
@@ -431,15 +500,17 @@ async function textsOf(dir: string, pattern: RegExp): Promise<string[]> {
 const RULE = '-'.repeat(78);
 
 const INTRODUCTION =
-  'Pinwall includes the packages below in its server bundle, its web app, its annotator script ' +
-  'and the runtime of its container image. Each is used under its own license, reproduced after ' +
-  "the package's name together with its NOTICE text where it has one. Pinwall's own license is in " +
+  'Pinwall includes the packages below in its server bundle, its web app, its annotator script, ' +
+  'its PDF viewer and the runtime of its container image. Each is used under its own license, ' +
+  "reproduced after the package's name together with its NOTICE text where it has one, and " +
+  "followed by the licenses of the parts of it that have their own. Pinwall's own license is in " +
   'the LICENSE file. This file is generated by `pnpm licenses:notices`; do not edit it.';
 
 /**
  * The third-party notices for `shipped`: a header, then each package (once, by name) with its
- * license text and NOTICE text taken from the package's own files. A package with no license text
- * of its own needs `text` in its exception; without it this throws, naming the package.
+ * license text and NOTICE text taken from the package's own files, then the license text of each
+ * of its parts, under what the part is and its license. A package with no license text of its
+ * own needs `text` in its exception; without it this throws, naming the package.
  */
 export async function renderNotices(
   shipped: PackageInfo[],
@@ -457,13 +528,17 @@ export async function renderNotices(
       );
     }
     const notices = await textsOf(pkg.dir, NOTICE_FILE);
+    const parts: string[] = [];
+    for (const part of pkg.parts ?? []) {
+      parts.push(`Its ${part.covers}, under ${part.license}:\n\n${await textOf(part.file)}`);
+    }
     sections.push(
       [
         RULE,
         `${pkg.name} ${pkg.version} — ${pkg.license ?? exception?.license ?? 'unknown license'}`,
         `Included in: ${pkg.shippedIn.join(', ')}`,
         '',
-        [...licenseTexts, ...notices].join('\n\n'),
+        [...licenseTexts, ...notices, ...parts].join('\n\n'),
       ].join('\n'),
     );
   }

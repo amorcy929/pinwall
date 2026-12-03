@@ -4,6 +4,7 @@ import {
   BUILD_ONLY_ALLOWED,
   checkLicenses,
   installedPackages,
+  type PackageInfo,
   packageOfModule,
   renderNotices,
   SHIPPED_ALLOWED,
@@ -84,6 +85,24 @@ test('an exception can be pinned to one version, and it holds only for the licen
   expect(problems[0]).toContain('CC-BY-4.0');
 });
 
+test('a part of a shipped package under a license of its own must be allowed too', () => {
+  const pdfjs = (license: string) => ({
+    ...info('pdfjs-dist', '6.0.0', 'Apache-2.0', ['pdf-viewer']),
+    parts: [
+      { file: '/nowhere/pdfjs-dist/cmaps/LICENSE', license: 'BSD-3-Clause', covers: 'cmaps' },
+      { file: '/nowhere/pdfjs-dist/fonts/LICENSE', license, covers: 'fonts' },
+    ],
+  });
+  expect(checkLicenses([pdfjs('CC0-1.0 AND MIT')], [], {})).toEqual([]);
+  const problems = checkLicenses([pdfjs('GPL-2.0-only')], [], {});
+  expect(problems).toEqual([
+    'pdfjs-dist@6.0.0: GPL-2.0-only is not allowed for its fonts (shipped in pdf-viewer)',
+  ]);
+  // An exception for the package does not stretch to its parts.
+  const ex = { 'pdfjs-dist': { license: 'Apache-2.0', reason: 'its license is fine' } };
+  expect(checkLicenses([pdfjs('GPL-2.0-only')], [], ex)).toHaveLength(1);
+});
+
 test('every problem is one line, and each package is reported once', () => {
   const dup = info('x', '1.0.0', 'GPL-3.0-only', []);
   const problems = checkLicenses([], [dup, { ...dup }, info('y', '1.0.0', null, [])], {});
@@ -136,7 +155,7 @@ test('packageOfModule reads the license from the older field shapes', async () =
   expect((await packageOfModule(join(none, 'index.js')))?.license).toBeNull();
 });
 
-async function asShipped(file: string, shippedIn: ('server' | 'web')[]) {
+async function asShipped(file: string, shippedIn: PackageInfo['shippedIn']) {
   const found = await packageOfModule(file);
   if (!found) throw new Error(`no package for ${file}`);
   return { ...found, shippedIn };
@@ -194,6 +213,21 @@ test('notices find the license files under their usual names and skip code named
   expect(text).not.toContain('\r');
 });
 
+test('notices follow a package with the license of each of its parts', async () => {
+  const root = await makeRoot();
+  const a = await installFixture(root, 'a', '1.0.0');
+  await write(join(a, 'maps', 'LICENSE'), 'Copyright Map Makers.\r\nRedistribution is fine.\n');
+  const pkg = {
+    ...(await asShipped(join(a, 'dist', 'esm', 'x.js'), ['pdf-viewer'])),
+    parts: [{ file: join(a, 'maps', 'LICENSE'), license: 'BSD-3-Clause', covers: 'maps' }],
+  };
+  const text = await renderNotices([pkg], {}, '1.0.0');
+  expect(text).toContain('Included in: pdf-viewer');
+  expect(text).toContain('Its maps, under BSD-3-Clause:\n\nCopyright Map Makers.\nRedistribution');
+  // After the package's own license and NOTICE.
+  expect(text.indexOf('Copyright Fixture A Contributors')).toBeLessThan(text.indexOf('Its maps'));
+});
+
 test('a package without license text fails the notices unless an exception carries the text', async () => {
   const root = await makeRoot();
   const bare = await installFixture(root, 'bare', '3.0.0');
@@ -210,15 +244,25 @@ test('a package without license text fails the notices unless an exception carri
   expect(text).toContain('Copyright the bare authors');
 });
 
-/** A repository with one build of the server, annotator and web app, in pnpm's layout. */
+/**
+ * A repository with one build of the server, annotator, PDF viewer and web app, in pnpm's layout:
+ * the viewer copies a file of `bare` and ships a part of `b` under its own license.
+ */
 async function builtRepo() {
   const root = await makeRoot();
   const a = await installFixture(root, 'a', '1.0.0');
   const b = await installFixture(root, 'b', '2.0.0');
+  const bare = await installFixture(root, 'bare', '3.0.0');
+  await write(join(b, 'maps', 'one.bcmap'), 'map');
+  await write(join(b, 'maps', 'LICENSE'), 'Copyright Map Makers.');
   const rel = (file: string) => file.slice(root.length + 1);
   await write(join(root, 'apps/server/.build/bundles.json'), {
     server: ['apps/server/src/main.ts', rel(join(a, 'dist/esm/x.js'))],
     annotator: [rel(join(b, 'index.js'))],
+    pdfViewer: ['packages/pdf-viewer/src/viewer.ts', rel(join(bare, 'index.js'))],
+    pdfViewerLicenses: [
+      { file: rel(join(b, 'maps', 'LICENSE')), license: 'BSD-3-Clause', covers: 'maps' },
+    ],
   });
   await write(join(root, 'apps/web/.build/modules.json'), [
     rel(join(a, 'dist/esm/x.js')),
@@ -259,12 +303,18 @@ test('shippedPackages merges the server, annotator and web inputs and the runtim
   expect(shipped.map((p) => `${p.name}@${p.version} ${p.shippedIn.join('+')}`)).toEqual([
     '@scope/dep@6.0.0 runtime',
     'a@1.0.0 server+web',
-    'b@2.0.0 annotator',
+    'b@2.0.0 annotator+pdf-viewer',
+    'bare@3.0.0 pdf-viewer',
     'native@5.0.0 runtime',
     'tailwindcss@4.0.0 web',
   ]);
   expect(shipped.find((p) => p.name === 'a')?.dir).toBe(a);
   expect(shipped.find((p) => p.name === 'b')?.dir).toBe(b);
+  // The license file of a part belongs to the package it is in, as an absolute path.
+  expect(shipped.find((p) => p.name === 'b')?.parts).toEqual([
+    { file: join(b, 'maps', 'LICENSE'), license: 'BSD-3-Clause', covers: 'maps' },
+  ]);
+  expect(shipped.find((p) => p.name === 'a')?.parts).toBeUndefined();
 });
 
 test('without a runtime folder, the runtime is better-sqlite3 and its dependencies minus node-addon-api', async () => {
@@ -319,6 +369,9 @@ test('without a runtime folder, the runtime is better-sqlite3 and its dependenci
 test('shippedPackages says to build first when a build output is missing', async () => {
   const root = await makeRoot();
   await expect(shippedPackages(root)).rejects.toThrow(/pnpm build/);
+  // A server build from before the PDF viewer.
+  await write(join(root, 'apps/server/.build/bundles.json'), { server: [], annotator: [] });
+  await expect(shippedPackages(root)).rejects.toThrow(/no PDF viewer.*pnpm build/);
 });
 
 test('installedPackages lists what pnpm installed, with one entry per version', async () => {

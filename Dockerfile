@@ -18,6 +18,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 COPY packages/annotator/package.json packages/annotator/
+COPY packages/pdf-viewer/package.json packages/pdf-viewer/
 COPY tools/package.json tools/
 RUN pnpm install --frozen-lockfile
 
@@ -45,6 +46,9 @@ RUN set -eux; \
     esac; \
     mkdir -p /runtime/node_modules; \
     cp apps/server/dist/main.mjs /runtime/main.mjs; \
+    # The PDF viewer's files, which the server serves from beside main.mjs.
+    cp -r apps/server/dist/pdf-viewer /runtime/pdf-viewer; \
+    test -s /runtime/pdf-viewer/viewer.mjs; \
     cp -r apps/web/dist /runtime/web; \
     cp -rL /out/node_modules/.pnpm/better-sqlite3@*/node_modules/. /runtime/node_modules/; \
     # Keep only the target's binary; drop the compile-time sources and headers.
@@ -57,7 +61,7 @@ RUN set -eux; \
       --runtime-dir /runtime/node_modules --out /runtime/THIRD_PARTY_NOTICES; \
     cp LICENSE NOTICE /runtime/
 
-# ---- runtime: Node, the bundle, the SPA and the native module; no pnpm, no compilers ----
+# ---- runtime: Node, the bundle, the PDF viewer, the SPA and the native module; no pnpm, no compilers ----
 FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS runtime
 ENV NODE_ENV=production \
     PINWALL_DATA_DIR=/data \
