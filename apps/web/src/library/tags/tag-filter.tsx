@@ -16,14 +16,16 @@ const ALL = ' ';
 
 /**
  * The tag the address filters by (`?tag=`), as it is stored, or null; and a
- * way to choose another or none. Each choice is a new history entry, so Back
- * returns to the one before, and the page keeps its scroll position.
+ * way to choose another or none. Each change is a new history entry, so Back
+ * returns to the one before, and the page keeps its scroll position; choosing
+ * what is chosen already changes nothing.
  */
 export function useTagParam(): [string | null, (tag: string | null) => void] {
   const [params, setParams] = useSearchParams();
-  const tag = normalizeTag(params.get('tag') ?? '');
+  const tag = normalizeTag(params.get('tag') ?? '') || null;
   const choose = useCallback(
-    (next: string | null) =>
+    (next: string | null) => {
+      if (next === tag) return;
       setParams(
         (current) => {
           const changed = new URLSearchParams(current);
@@ -32,10 +34,11 @@ export function useTagParam(): [string | null, (tag: string | null) => void] {
           return changed;
         },
         { preventScrollReset: true },
-      ),
-    [setParams],
+      );
+    },
+    [tag, setParams],
   );
-  return [tag === '' ? null : tag, choose];
+  return [tag, choose];
 }
 
 /**
