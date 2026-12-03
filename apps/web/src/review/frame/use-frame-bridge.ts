@@ -261,15 +261,16 @@ class Bridge {
     const root = this.root();
     if (root !== null) this.frames.delete(root);
     this.clearMissing();
+    // Read-only was the previous document's; the new one says its own in `ready`.
     if (this.snapshot.annotator === 'missing') {
-      this.publish({ loading: false });
+      this.publish({ loading: false, readOnly: false });
       return;
     }
     this.missingTimer = setTimeout(() => {
       this.missingTimer = undefined;
       this.publish({ annotator: 'missing', readOnly: false });
     }, READY_TIMEOUT_MS);
-    this.publish({ loading: false, annotator: 'waiting' });
+    this.publish({ loading: false, annotator: 'waiting', readOnly: false });
   };
 
   readonly navigate = (page: string) => {
@@ -293,6 +294,7 @@ class Bridge {
       loading: true,
       topPage: page,
       annotator: this.snapshot.annotator === 'missing' ? 'missing' : 'waiting',
+      readOnly: false,
     });
     return true;
   }
@@ -483,6 +485,7 @@ class Bridge {
       loading: true,
       annotator: 'waiting',
       topPage: page,
+      readOnly: false,
     });
   }
 

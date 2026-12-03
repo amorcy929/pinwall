@@ -549,10 +549,24 @@ test('a read-only page followed by one without an annotator is not read-only', (
   s.top({ page: 'report.pdf', readOnly: true }).ready();
   expect(current.readOnly).toBe(true);
   // The reviewer opens a page whose own policy blocks the annotator: the overlay takes comments.
+  // The PDF's read-only ends as soon as the frame leaves it, not when the wait for `ready` ends.
   act(() => current.navigate('blocked.html'));
+  expect(current.readOnly).toBe(false);
   fireEvent.load(s.frame());
   act(() => vi.advanceTimersByTime(READY_TIMEOUT_MS));
   expect(s.annotator()).toBe('missing');
+  expect(current.readOnly).toBe(false);
+});
+
+test('a frame that moves on from a read-only page by itself is not read-only while it waits', () => {
+  vi.useFakeTimers();
+  const s = setup();
+  s.top({ page: 'report.pdf', readOnly: true }).ready();
+  fireEvent.load(s.frame());
+  expect(current.readOnly).toBe(true);
+  // A link in the PDF loads another document, which has not said `ready` yet.
+  fireEvent.load(s.frame());
+  expect(s.annotator()).toBe('waiting');
   expect(current.readOnly).toBe(false);
 });
 
