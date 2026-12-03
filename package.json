@@ -12,6 +12,7 @@
     "build": "pnpm --filter @pinwall/web build && pnpm --filter @pinwall/server build",
     "chart:check": "pnpm --filter @pinwall/tools exec tsx src/check-chart.ts",
     "docs:config": "pnpm --filter @pinwall/server docs:config",
+    "i18n:check": "pnpm --filter @pinwall/tools exec tsx src/check-i18n.ts",
     "image:size": "pnpm --filter @pinwall/tools exec tsx src/image-size.ts",
     "licenses:check": "pnpm --filter @pinwall/tools exec tsx src/licenses.ts check",
     "licenses:notices": "pnpm --filter @pinwall/tools exec tsx src/licenses.ts notices",

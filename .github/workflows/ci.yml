@@ -44,6 +44,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # Every translation beside en.json against English: keys, plural forms and placeholders.
+      - run: pnpm i18n:check
       - run: pnpm typecheck
 
       # Postgres 17 and Silo (with the test bucket) from the file developers use locally. A
