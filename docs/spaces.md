@@ -67,6 +67,8 @@ Which role to give:
 | Comment, reply, resolve and reopen threads | yes | yes | yes |
 | Publish a new artifact or version, and restore a version | yes | yes | no |
 | Rename, retag or delete an artifact or a version | all | only what they published | no |
+| Move an artifact into a folder or out of one | all | only what they published | no |
+| Make, rename and delete folders | yes | yes | no |
 | Delete other people's comments | yes | no | no |
 | Make share links | yes | yes | no |
 | Revoke share links | any in the project | only their own | no |
@@ -77,6 +79,11 @@ Which role to give:
 People can edit and delete their own comments. Making share links is also subject to approval where
 an admin requires it, see [Sharing outside Pinwall](#sharing-outside-pinwall). Editors' and viewers'
 agents follow the project's instructions, but only the owner can edit them.
+
+Folders follow the project's access: everyone in the project sees its folders, viewers too, and a
+folder cannot be shared on its own. Folders only group artifacts, so deleting one deletes nothing:
+its artifacts move to the top of the project. An editor's agent can publish into a folder, and makes
+it when the project has no folder of that name. An archived project keeps its folders as they are.
 
 **Adding someone.** In **Members**, type the email address of the person, choose a role, **Editor**
 or **Viewer**, and choose **Add**.

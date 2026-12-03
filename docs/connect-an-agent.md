@@ -142,6 +142,13 @@ An agent reads the list of tools, with a short description of each, when it conn
 | `list_share_links` | An artifact's share links, without their URLs |
 | `revoke_share_link` | Ends a share link |
 
+To put a new artifact in a folder of its project, an agent passes the folder's name as `folder` to
+`create_publish_session` or `publish_inline`, beside `project_id`, `name` and `tags`. The name is
+found whatever its case, and a folder the project does not have yet is made. A new version stays in
+the folder its artifact is in: moving artifacts between folders is done in the web app or through
+the REST API. `get_project` lists the project's folders, and `list_artifacts` takes `folder` with
+`project_id` to list one of them, or `""` for the artifacts at the top of the project.
+
 An agent with the page's files on disk edits them there and publishes them, and one with a shell
 can get them with `create_download_session`. Otherwise, as in Claude Desktop, it reads and changes
 the artifact on the server with `read_file` and `edit_artifact`. When an artifact was edited on the

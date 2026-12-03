@@ -2,6 +2,36 @@
 
 Every release of Pinwall, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Upgrading from 1.4
+
+- **One migration, `0005_folders`,** which adds the table `folders` and the column
+  `artifacts.folder_id` (null for every artifact, so each one stays at the top of its project).
+  Pinwall runs it when it starts; there is nothing to do. 1.4 refuses a database that has it, so
+  take a backup first: going back to 1.4.0 means restoring that backup. A backup made by 1.4
+  restores into this version, with every artifact at the top of its project.
+
+### Added
+
+- **Folders inside a project** ([#8](https://github.com/dungnguyenv/pinwall/issues/8)). A project
+  can hold folders, one level deep, and an artifact sits in one folder or at the top of the
+  project. The project page lists its folders first, and each folder has a page of its own with a
+  breadcrumb, its artifacts and an upload that publishes into it. **New folder** on the project
+  page makes one, **Rename** and **Delete folder** on the folder's page change it, and **Move to
+  folder…** in the review page's menu moves an artifact. Deleting a folder deletes no artifact:
+  those in it move to the top of the project. Folders follow the project's access: everyone who
+  sees the project sees them, and its owner and editors (everyone in `team` mode) make, rename and
+  delete them, not viewers; an artifact moves into a folder for whoever may change it. A name is
+  once per project whatever its case and cannot contain `/`, and a project holds at most 200
+  folders. The review page and the artifact lists show "Project / Folder". In the REST API, `GET`
+  and `POST /api/v1/projects/{id}/folders`, `PATCH` and `DELETE /api/v1/folders/{id}`, `folder_id`
+  in `PATCH /api/v1/artifacts/{id}` and as a filter of `GET /api/v1/artifacts` (`none` for the top),
+  `folder` on every artifact, and `folder` in a new artifact's publish target. Agents publish into
+  a folder with the `folder` argument of `create_publish_session` and `publish_inline`, by name
+  (made when the project has none of that name); `get_project` lists the folders and
+  `list_artifacts` filters by one.
+
 ## 1.4.0
 
 ### Upgrading from 1.3
