@@ -1,6 +1,7 @@
 import { PurgeResult } from '@pinwall/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { systemDeleteArtifact, systemDeleteVersion } from '../../src/domain/deletion.ts';
+import { createFolder } from '../../src/domain/folders.ts';
 import { assertPurgeConfirmed, purgeSpace } from '../../src/domain/purge.ts';
 import { createShareLink } from '../../src/domain/shares.ts';
 import { SYSTEM_SCOPE } from '../../src/domain/spaces.ts';
@@ -67,6 +68,12 @@ describe.each(dialects)('purging a space on %s', (dialect) => {
       const { A, E, X } = fx.people;
       const owned = await projectsOf(A);
       const link = await linkTo(A, fx.ids.p);
+      const folder = await createFolder(ctx.deps, SYSTEM_SCOPE, fx.ids.P, 'Gone too');
+      await db()
+        .updateTable('artifacts')
+        .set({ folder_id: folder.id })
+        .where('id', '=', fx.ids.p)
+        .execute();
       const info = vi.spyOn(ctx.deps.logger, 'info');
 
       const r = await purge(X, A.user.id, A.user.email?.toUpperCase() ?? '');
@@ -82,6 +89,10 @@ describe.each(dialects)('purging a space on %s', (dialect) => {
       expect(await storedBlobs()).toEqual(await referencedShas(ctx.deps));
 
       expect(await projectsOf(A)).toEqual([]);
+      // The projects' folders went with them.
+      expect(
+        await db().selectFrom('folders').select('id').where('id', '=', folder.id).execute(),
+      ).toEqual([]);
       const rows = await db().selectFrom('artifacts').select('id').execute();
       expect(rows.map((row) => row.id)).not.toContain(fx.ids.p);
       const user = await db()

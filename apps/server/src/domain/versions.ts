@@ -97,8 +97,9 @@ export function versionConflict(current: { id: string; number: number }): AppErr
  * before its body is read: the tags are valid; the project or artifact exists and `scope` sees
  * it (else 404, as for a missing one); `scope` may publish to it (else 403 `reason: 'role'`, in
  * personal mode); the project is not archived, or the artifact's current version is the expected
- * one; a folder to make has room in the project (else 409); and, for a viewer, the space it fills has room for one more version (and artifact) of at
- * least one file and of `bytes` (0 when the size is not known yet), else 413 `quota_exceeded`.
+ * one; a folder to make has room in the project (else 409); and, for a viewer, the space it
+ * fills has room for one more version (and artifact) of at least one file and of `bytes` (0 when
+ * the size is not known yet), else 413 `quota_exceeded`.
  * Returns what is left in that space, for the publish to be held to while its files arrive
  * (undefined: no limit applies). The commit checks again, against the memberships and usage of
  * its own moment.

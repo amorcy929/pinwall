@@ -5,7 +5,10 @@ import type { ArtifactSummary } from '../api/dto.ts';
 import { formatRelativeTime } from '../lib/format.ts';
 import { Badge, cn } from '../ui/index.ts';
 
-/** Where an artifact sits: its project's name, then its folder's when it is in one ("Project / Folder"). */
+/**
+ * Where an artifact sits: its project's name, then its folder's when it is in
+ * one ("Project / Folder").
+ */
 export function artifactPlace(
   t: TFunction,
   projectName: string,

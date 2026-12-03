@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { revokeAllCredentials } from '../../src/auth/revoke.ts';
 import type { Database } from '../../src/db/schema.ts';
 import { holdArtifact } from '../../src/domain/artifacts.ts';
+import { createFolder } from '../../src/domain/folders.ts';
 import { createProject } from '../../src/domain/projects.ts';
 import { createShareLink } from '../../src/domain/shares.ts';
 import {
@@ -165,6 +166,31 @@ describe.each(dialects)('transferring a space on %s', (dialect) => {
     }
 
     const served = async (token: string) => (await fetchContent(ctx, token, 'index.html')).status;
+
+    test('a moved project keeps its folders, and its artifacts stay in them', async () => {
+      const { A, V } = fx.people;
+      const folder = await createFolder(ctx.deps, SYSTEM_SCOPE, fx.ids.P, 'Kept');
+      await db()
+        .updateTable('artifacts')
+        .set({ folder_id: folder.id })
+        .where('id', '=', fx.ids.p)
+        .execute();
+
+      await transferContent(ctx.deps, SYSTEM_SCOPE, A.user, V.user);
+
+      const r = await api(V).get<{ items: { id: string; artifact_count: number }[] }>(
+        `/projects/${fx.ids.P}/folders`,
+      );
+      expect(r.status).toBe(200);
+      expect(r.body.items).toEqual([expect.objectContaining({ id: folder.id, artifact_count: 1 })]);
+      expect(
+        await db()
+          .selectFrom('artifacts')
+          .select('folder_id')
+          .where('id', '=', fx.ids.p)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({ folder_id: folder.id });
+    });
 
     test('transfer moves every project of A to B, and B sees all of it', async () => {
       const { A, V } = fx.people;

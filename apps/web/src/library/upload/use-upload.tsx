@@ -145,9 +145,9 @@ function leftOutNote(t: TFunction, versionControl: number, hidden: number): stri
 /**
  * Upload into one project (`projectId`), or into the default project when it
  * is `null`; with `folder`, into that folder of the project, by its name. Each
- * upload gets its own toast with its progress, a Cancel while
- * the body is going up, and then the published version with an Open link, or
- * the server's message as it wrote it. A selection over the limits the server
+ * upload gets its own toast with its progress, a Cancel while the body is
+ * going up, and then the published version with an Open link, or the server's
+ * message as it wrote it. A selection over the limits the server
  * publishes is refused before anything is sent. Files in version-control
  * folders are never sent, and the person says whether hidden files (names
  * starting with a dot) are, before anything leaves the browser.
