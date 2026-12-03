@@ -12,6 +12,7 @@ the short version of them to Claude Code.
 - [Text encoding](#text-encoding)
 - [Size and file limits](#size-and-file-limits)
 - [Markdown](#markdown)
+- [PDF](#pdf)
 
 ## The entry page
 
@@ -184,3 +185,23 @@ A Markdown entry page, or any other `.md` file in a version, is shown as a forma
 - Relative links and images work like in HTML. A link to another `.md` file opens it as a page, and
   adding `?source` to a Markdown address shows the file as it was stored.
 - A Markdown file larger than 200 KB is not formatted: its page says so and offers the source.
+
+## PDF
+
+A PDF, published as a single file or as a file of a site, is shown in the review viewer by
+Pinwall's own PDF viewer, built on PDF.js: a browser does not open its own PDF viewer inside the
+sandbox Pinwall's pages run in.
+
+- The pages scroll one under the other, fitted to the width of the frame, and draw as they come
+  into view. Their text can be selected and copied, and their links work; a link to a website opens
+  in a new tab. The bar at the top shows the page you are on and has zoom out, zoom in and fit to
+  width.
+- A PDF is view-only: it takes no pins and no comments, and comment mode is off while it shows.
+  The comments of the version's other pages still list, and come back into reach on those pages.
+- Nothing in the PDF runs: no scripts, no form filling.
+- Text in a font the PDF does not embed is drawn with a font of the reader's system, and Chinese,
+  Japanese and Korean text without its font still reads correctly.
+- A PDF in an `<iframe>` of your own page is shown the same way. `<embed>` and `<object>` load the
+  file itself, which the sandbox does not show, so prefer an `<iframe>`.
+- **Open raw page**, and a share link's **Open original**, give the PDF file itself. A damaged or
+  password-protected PDF is not shown: the frame says so instead.
