@@ -26,6 +26,18 @@ export const REVIEW_SERVERS = [
 
 export type ReviewServer = (typeof REVIEW_SERVERS)[number];
 
+/**
+ * Specs that also run in Firefox, against both servers: those that prove what one browser engine
+ * allows in a sandboxed frame and another might not. Their projects are named `firefox: <server>`.
+ */
+export const FIREFOX_SPECS = ['pdf.spec.ts'];
+const FIREFOX = 'firefox: ';
+
+/** The name of the Firefox project that runs against `server`. */
+export function firefoxProject(server: ReviewServer): string {
+  return `${FIREFOX}${server.project}`;
+}
+
 /** Where the global setup leaves a server's origin and setup link for the workers. */
 export function serverEnvNames(server: ReviewServer): { origin: string; setupUrl: string } {
   return {
@@ -36,7 +48,8 @@ export function serverEnvNames(server: ReviewServer): { origin: string; setupUrl
 
 /** The running server of the project named `project`, as the global setup started it. */
 export function reviewServer(project: string): { origin: string; setupUrl: string } {
-  const server = REVIEW_SERVERS.find((s) => s.project === project);
+  const name = project.startsWith(FIREFOX) ? project.slice(FIREFOX.length) : project;
+  const server = REVIEW_SERVERS.find((s) => s.project === name);
   if (server === undefined) throw new Error(`No review server for the project "${project}"`);
   const names = serverEnvNames(server);
   const origin = process.env[names.origin];

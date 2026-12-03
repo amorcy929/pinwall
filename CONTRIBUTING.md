@@ -31,7 +31,7 @@ pnpm test          # unit tests of every package, with Vitest
 
 ```sh
 pnpm test:integration   # starts PostgreSQL and an S3-compatible store with Docker, then runs pnpm test against them
-pnpm test:e2e           # Playwright, in a browser, against a real server; run `pnpm exec playwright install chromium` once
+pnpm test:e2e           # Playwright, in a browser, against a real server; run `pnpm exec playwright install chromium firefox` once
 pnpm test:acceptance    # builds the image and checks the acceptance list of the design, end to end
 ```
 

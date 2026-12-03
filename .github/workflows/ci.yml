@@ -265,7 +265,8 @@ jobs:
           node-version-file: .nvmrc
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # Firefox runs the review specs that depend on how a browser treats sandboxed frames.
+      - run: pnpm exec playwright install --with-deps chromium firefox
 
       # Each suite below runs even when an earlier one failed, so one run reports them all.
       - name: Web shell and review suites

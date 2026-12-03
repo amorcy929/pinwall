@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { REVIEW_SERVERS } from './support/review-servers.ts';
+import { FIREFOX_SPECS, firefoxProject, REVIEW_SERVERS } from './support/review-servers.ts';
 
 /**
  * The review screen against real servers, one per isolation mode. Each project runs every spec
- * against its own server (its origin is the project's `baseURL`); a spec finds the server's setup
- * link through `reviewServer(testInfo.project.name)`.
+ * in Chromium against its own server (its origin is the project's `baseURL`), and the specs of
+ * `FIREFOX_SPECS` in Firefox too; a spec finds the server's setup link through
+ * `reviewServer(testInfo.project.name)`.
  */
 export default defineConfig({
   testDir: join(import.meta.dirname, 'review'),
@@ -22,14 +23,25 @@ export default defineConfig({
     ['html', { outputFolder: join(import.meta.dirname, 'report', 'review'), open: 'never' }],
   ],
   use: { trace: 'retain-on-failure' },
-  projects: REVIEW_SERVERS.map((server) => ({
-    name: server.project,
-    use: {
-      ...devices['Desktop Chrome'],
-      viewport: { width: 1280, height: 800 },
-      baseURL: server.origin,
-    },
-  })),
+  projects: [
+    ...REVIEW_SERVERS.map((server) => ({
+      name: server.project,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
+        baseURL: server.origin,
+      },
+    })),
+    ...REVIEW_SERVERS.map((server) => ({
+      name: firefoxProject(server),
+      testMatch: FIREFOX_SPECS,
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 1280, height: 800 },
+        baseURL: server.origin,
+      },
+    })),
+  ],
   globalSetup: join(import.meta.dirname, 'support', 'review-setup.ts'),
   globalTeardown: join(import.meta.dirname, 'support', 'review-teardown.ts'),
 });

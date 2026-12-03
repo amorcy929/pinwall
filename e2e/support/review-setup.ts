@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { buildAnnotator } from './annotator.ts';
 import { makeWebm } from './make-video.ts';
+import { buildPdfViewer } from './pdf.ts';
 import { startPinwall, stopPinwall } from './pinwall-server.ts';
 import { REVIEW_SERVERS, serverEnvNames } from './review-servers.ts';
 
@@ -11,13 +12,14 @@ import { REVIEW_SERVERS, serverEnvNames } from './review-servers.ts';
 const VIDEO_DIR_PREFIX = 'pinwall-e2e-video-';
 
 /**
- * Builds the annotator the review grants inject, starts one server per isolation mode, and
- * records a video for the fidelity fixture. The workers start after this and inherit what it
+ * Builds the annotator the review grants inject and the PDF viewer, starts one server per
+ * isolation mode, and records a video for the fidelity fixture. The workers start after this and inherit what it
  * puts in `process.env`: each server's origin and setup link, and the video's path.
  */
 export default async function reviewSetup(): Promise<void> {
   try {
     buildAnnotator();
+    buildPdfViewer();
     // Settled, not raced: when one fails, the other has finished starting and gets stopped.
     const results = await Promise.allSettled(
       REVIEW_SERVERS.map((server) =>
