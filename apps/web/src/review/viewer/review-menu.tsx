@@ -9,6 +9,7 @@ import {
   Lock,
   Maximize,
   RotateCcw,
+  Tag,
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -50,16 +51,18 @@ export interface ReviewMenuProps {
   versionCount: number;
   onFullScreen(): void;
   onShortcuts(): void;
+  /** Opens the tag editor, which the bar holds since its tags open it too. */
+  onEditTags?(): void;
   /** Items for the phone layout, whose bar has no room for them: Compare and Share. */
   extra?: ReactNode;
 }
 
 /**
  * More actions on the review screen: the page's links, full screen, the
- * keyboard shortcuts, moving the artifact to a folder of its project, and the
- * version actions: restore the version on screen as the current one, delete
- * it, or delete the artifact. Moving and each version action show only when
- * the person's rights allow them. Deleting asks first, with the warning about
+ * keyboard shortcuts, moving the artifact to a folder of its project, editing
+ * its tags, and the version actions: restore the version on screen as the
+ * current one, delete it, or delete the artifact. Moving, editing tags and
+ * each version action show only when the person's rights allow them. Deleting asks first, with the warning about
  * backups; the server decides who may. A person whom the
  * server's policy does not let open raw links (an admin has to approve them)
  * gets one item in their place that says so, and no link to `/raw` at all.
@@ -163,6 +166,11 @@ export function ReviewMenu(p: ReviewMenuProps) {
           {mayMove ? (
             <MenuItem icon={<FolderInput />} onSelect={() => setMoving(true)}>
               {t('web.move.item')}
+            </MenuItem>
+          ) : null}
+          {mayMove && p.onEditTags ? (
+            <MenuItem icon={<Tag />} onSelect={p.onEditTags}>
+              {t('web.tags.edit')}
             </MenuItem>
           ) : null}
           {mayRestore ? (

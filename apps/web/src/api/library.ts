@@ -335,6 +335,24 @@ export function refreshAfterFolderDelete(queryClient: QueryClient, projectId: st
 }
 
 /**
+ * Replaces an artifact's tags with `tags`, which the server stores as
+ * `normalizeTag` shows them. The answer replaces the cached artifact; every
+ * artifact list and tag count refreshes.
+ */
+export function useEditTags(
+  artifact: Pick<ArtifactSummary, 'id'>,
+): UseMutationResult<ArtifactSummary, ApiError, string[]> {
+  const queryClient = useQueryClient();
+  return useMutation<ArtifactSummary, ApiError, string[]>({
+    mutationFn: (tags) => updateArtifact(artifact.id, { tags }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(qk.artifact(updated.id), updated);
+      return queryClient.invalidateQueries({ queryKey: qk.artifactLists });
+    },
+  });
+}
+
+/**
  * Puts an artifact in a folder of its project, or with `null` at the top. The
  * answer replaces the cached artifact; the lists and the project's folder
  * counts refresh.

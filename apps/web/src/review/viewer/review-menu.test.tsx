@@ -140,6 +140,7 @@ test('the menu lists its items in order, with Full screen and the shortcuts work
     'Full screen',
     'Keyboard shortcuts',
     'Move to folder…',
+    'Edit tags…',
     'Restore v1 as the current version',
     'Delete v1…',
     'Delete artifact…',
@@ -206,6 +207,7 @@ test('a member who is not the publisher viewing the current version gets no vers
     'Full screen',
     'Keyboard shortcuts',
     'Move to folder…',
+    'Edit tags…',
   ]);
   expect(within(menu).getAllByRole('separator')).toHaveLength(1);
 });

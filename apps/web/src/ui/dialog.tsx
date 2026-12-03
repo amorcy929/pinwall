@@ -71,6 +71,7 @@ export function Dialog({
   dismissible = true,
   initialFocus,
   onCloseAutoFocus,
+  onEscapeKeyDown,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -97,6 +98,11 @@ export function Dialog({
    * new page that focuses its own heading.
    */
   onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * Runs on Escape before the dialog closes; `event.preventDefault()` keeps it
+   * open, e.g. while Escape closes a list of suggestions inside it.
+   */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
   const { t } = useTranslation();
   const returnFocus = useReturnFocus();
@@ -115,6 +121,7 @@ export function Dialog({
               first.focus();
             }}
             onEscapeKeyDown={(event) => {
+              onEscapeKeyDown?.(event);
               if (!dismissible) event.preventDefault();
             }}
             onInteractOutside={(event) => {

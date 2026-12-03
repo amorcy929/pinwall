@@ -6,14 +6,17 @@ import { Link, useLocation } from 'react-router';
 import type { ApiError } from '../../api/client.ts';
 import type { ArtifactSummary, VersionList, VersionSummary } from '../../api/dto.ts';
 import { useProject } from '../../api/library.ts';
+import { useArtifactRights } from '../../api/spaces.ts';
 import { claimHeadingFocus, HeadingFocusContext } from '../../app/shell/page-header.tsx';
 import { folderPath } from '../../library/folders/folder-collection.tsx';
+import { EditTagsDialog } from '../../library/tags/edit-tags-dialog.tsx';
 import { Button, MenuItem, Skeleton } from '../../ui/index.ts';
 import type { Device } from '../frame/device.ts';
 import { ShareDialog } from '../share/share-dialog.tsx';
 import { CommentModeToggle, CommentsToggle } from './comment-toggles.tsx';
 import { DevicePicker } from './device-picker.tsx';
 import { ReviewMenu } from './review-menu.tsx';
+import { TagsControl } from './tags-control.tsx';
 import { VersionSwitcher } from './version-switcher.tsx';
 
 export interface TopBarProps {
@@ -116,13 +119,17 @@ function Breadcrumb({ artifact, phone }: { artifact: ArtifactSummary; phone: boo
 
 /**
  * The review screen's slim bar. Left: where the artifact lives and its name,
- * then the version. Right: screen sizes, Compare, comment mode, comments,
- * Share and More actions. On a phone it keeps the name, the version, comment
- * mode, comments and the menu, which takes Compare and Share.
+ * then the version and the tags. Right: screen sizes, Compare, comment mode,
+ * comments, Share and More actions. On a phone it keeps the name, the version,
+ * the tags, comment mode, comments and the menu, which takes Compare and
+ * Share. The tags and the menu both open the tag editor, for whoever may
+ * change the artifact.
  */
 export function TopBar(p: TopBarProps) {
   const { t } = useTranslation();
   const [sharing, setSharing] = useState(false);
+  const [editingTags, setEditingTags] = useState(false);
+  const mayEditTags = useArtifactRights(p.artifact).editArtifact;
   // The versions read so far; a next page means there are more than the first page holds.
   const versionCount = p.versions.hasNextPage
     ? Math.max(p.versionList.length, 2)
@@ -141,6 +148,11 @@ export function TopBar(p: TopBarProps) {
           onChoose={p.onVersion}
         />
       )}
+      <TagsControl
+        artifact={p.artifact}
+        editable={mayEditTags}
+        onEdit={() => setEditingTags(true)}
+      />
       <div className="min-w-2 flex-1" />
       {p.phone ? null : (
         <DevicePicker
@@ -187,6 +199,7 @@ export function TopBar(p: TopBarProps) {
         versionCount={versionCount}
         onFullScreen={p.onFullScreen}
         onShortcuts={p.onShortcuts}
+        onEditTags={() => setEditingTags(true)}
         extra={
           p.phone ? (
             <>
@@ -210,6 +223,9 @@ export function TopBar(p: TopBarProps) {
         artifact={p.artifact}
         shown={p.shownVersion}
       />
+      {mayEditTags ? (
+        <EditTagsDialog artifact={p.artifact} open={editingTags} onOpenChange={setEditingTags} />
+      ) : null}
     </header>
   );
 }

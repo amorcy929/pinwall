@@ -95,6 +95,7 @@ export {
   TagCount,
   TagList,
   TextFileDiff,
+  tagLength,
   UnlockRequest,
   UpdateAdminUserRequest,
   UpdateArtifactRequest,
