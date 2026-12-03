@@ -82,6 +82,8 @@ async function open(root: HTMLElement): Promise<void> {
     });
   eventBus.on('pagesinit', () => {
     viewer.currentScaleValue = FIT_WIDTH;
+    // Fitting scrolls the first page's own top edge to the top of the frame: start above it.
+    container.scrollTop = 0;
     controls.loaded();
     show();
   });
