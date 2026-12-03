@@ -8,4 +8,4 @@ allowBuilds:
 # PDF.js (packages/pdf-viewer) lists @napi-rs/canvas to render under Node.js. Pinwall runs PDF.js
 # only in the browser, so the native canvas is never installed.
 ignoredOptionalDependencies:
-  - '@napi-rs/canvas'
+  - "@napi-rs/canvas"
