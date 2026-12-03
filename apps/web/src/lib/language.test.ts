@@ -100,6 +100,7 @@ test('a catalog keeps only the strings the web app renders', async () => {
   addCatalog('de', async () => ({
     ...FIXTURE_CATALOG,
     'web.broken': 42,
+    'web.blank': ' \n ',
     'mcp.tool.x': 'Werkzeug',
   }));
   const catalog = await loadCatalog('de');
@@ -108,6 +109,7 @@ test('a catalog keeps only the strings the web app renders', async () => {
   expect(Object.keys(catalog)).not.toContain('auth.wrongPassword');
   expect(Object.keys(catalog)).not.toContain('mcp.tool.x');
   expect(Object.keys(catalog)).not.toContain('web.broken');
+  expect(Object.keys(catalog)).not.toContain('web.blank');
   await expect(loadCatalog('fr')).rejects.toThrow();
 });
 

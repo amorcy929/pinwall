@@ -29,10 +29,11 @@ export function LanguageCard() {
   if (languages.length < 2) return null;
 
   const change = (value: string) => {
-    const previous = choice;
     setChoice(value);
     chooseLanguage(value === BROWSER ? null : value).catch(() => {
-      setChoice(previous);
+      // The language on screen is the last choice that loaded, which is the one stored: a pick
+      // made while this one was loading may have replaced the choice before this one failed.
+      setChoice(storedLanguage() ?? BROWSER);
       toast.error(t('web.language.loadFailed'));
     });
   };

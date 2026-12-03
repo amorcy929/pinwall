@@ -52,7 +52,9 @@ export function availableLanguages(): string[] {
 
 /**
  * The strings of `tag`'s catalog that the web app renders. Anything else in the file (a string
- * only the server shows, a value that is not text) is left out, as `pnpm i18n:check` asks.
+ * only the server shows, a value that is not text) is left out, as `pnpm i18n:check` asks. So is a
+ * string of only white space: like an empty one, it is a translation not written yet, and English
+ * shows instead of a blank.
  */
 export async function loadCatalog(tag: string): Promise<Catalog> {
   const load = loaders.get(tag);
@@ -62,7 +64,7 @@ export async function loadCatalog(tag: string): Promise<Catalog> {
   return Object.fromEntries(
     Object.entries(data).filter(
       (entry): entry is [string, string] =>
-        typeof entry[1] === 'string' && isTranslatable(entry[0]),
+        typeof entry[1] === 'string' && entry[1].trim() !== '' && isTranslatable(entry[0]),
     ),
   );
 }
