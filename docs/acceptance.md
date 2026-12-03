@@ -10,6 +10,24 @@ every 1.0 item still holds. Pinwall 1.2 adds `1.2-1` and `1.2-2`, the checks of 
 earlier item still holds. This page holds the record, the steps of each manual check, and how the
 automated part runs.
 
+## 1.4.0
+
+A minor release without a design spec of its own, so it adds no numbered acceptance item. Each of its
+two changes is proven by the automated suites, and every earlier item still holds:
+
+- PDFs in the review viewer ([#9](https://github.com/dungnguyenv/pinwall/issues/9)):
+  `apps/server/test/content/pdf-serving.test.ts` and `pdf-assets.test.ts` (the viewer page only for
+  a frame, the file for every other load, `Vary: Sec-Fetch-Dest`, the viewer's files and nothing
+  else under `__pinwall/pdf/`), `packages/pdf-viewer/test/`, the read-only flag in
+  `packages/shared/test/protocol.test.ts`, `packages/annotator/test/runtime.test.ts` and
+  `apps/web/src/review/frame/bridge.test.tsx`, and `e2e/review/pdf.spec.ts` in Chromium and Firefox,
+  in single-domain and content-domain mode (a page drawn, its text selectable, comment mode off,
+  comments back on an HTML page of the same version);
+- groundwork for translations ([#6](https://github.com/dungnguyenv/pinwall/issues/6)):
+  `apps/web/src/lib/language.test.ts`, `i18n.test.ts`, `lib/format.test.ts`,
+  `translatable-keys.test.ts`, `pages/settings/profile.test.tsx` and `build-layout.test.ts`, with a
+  test-only German catalog, and `tools/test/check-i18n.test.ts` for `pnpm i18n:check`.
+
 ## 1.3.0
 
 A minor release without a design spec of its own, so it adds no numbered acceptance item. Each of its

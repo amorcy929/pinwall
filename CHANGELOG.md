@@ -2,6 +2,36 @@
 
 Every release of Pinwall, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.4.0
+
+### Upgrading from 1.3
+
+- **No migration.** The database stays as 1.3.0 left it, so going back to 1.3.0 is only a matter of
+  running the older image.
+- **The image carries the PDF viewer**, about 4.3 MB in `/app/pdf-viewer` beside the server. Nothing
+  to configure: the viewer and everything it needs are served by Pinwall, never from another site.
+
+### Added
+
+- **PDFs in the review viewer** ([#9](https://github.com/dungnguyenv/pinwall/issues/9)). A PDF
+  published as a file, or framed by a page with `<iframe>`, now shows in the review frame in
+  Pinwall's own viewer, built on PDF.js, inside the same sandbox as every other page. Pages scroll
+  and fit the frame's width, with zoom and the page number in a small bar; their text can be
+  selected and their links open in a new tab, and Chinese, Japanese and Korean text reads correctly
+  even when the PDF does not embed its font. A PDF is view-only: comment mode is off while it shows
+  and the comment panel says so, while the version's other threads still list. Nothing in a PDF
+  runs (no scripts, forms or XFA), and **Open raw page** still gives the file itself.
+- **Groundwork for translations** ([#6](https://github.com/dungnguyenv/pinwall/issues/6)). The web
+  app can show its pages in other languages: a translation is one file,
+  `packages/shared/src/i18n/<tag>.json` beside `en.json`. The app starts in the language the
+  browser asks for, or the one chosen under **Settings → Profile → Language**, which this browser
+  keeps for the sign-in page and share links too. Dates, sizes and numbers follow the language, and
+  a string a translation does not have yet shows in English, so a translation stays usable as
+  Pinwall gains strings. `pnpm i18n:check`, run in CI, checks each translation's keys, plural forms
+  and placeholders against English, and CONTRIBUTING.md explains how to add a language. No
+  translation ships yet, so nothing changes on screen until one does; the API, the MCP tools and
+  the documentation stay English.
+
 ## 1.3.0
 
 ### Upgrading from 1.2
