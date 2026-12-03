@@ -269,3 +269,61 @@ test('on a phone the tags stay in the bar', async () => {
   await screen.findByTitle('Pricing, v3', {}, TIMEOUT);
   expect(await screen.findByRole('button', { name: '2 tags' }, TIMEOUT)).toBeVisible();
 });
+
+test('what stays in the field after a refusal goes in tag by tag, not as one tag', async () => {
+  const nineteen = Array.from({ length: 19 }, (_, i) => `tag ${String(i).padStart(2, '0')}`);
+  const { patches } = serveTagged(nineteen);
+  const { user, queryClient } = renderRoute('/a/art_1', { me: reviewer });
+  await screen.findByTitle('Pricing, v3', {}, TIMEOUT);
+  const dialog = await openFromMenu(user);
+  const field = within(dialog).getByRole('combobox', { name: 'Add a tag' });
+
+  // Pasted: the 20th goes in, the rest waits in the field.
+  await user.click(field);
+  await user.paste('a, b, c,');
+  expect(chips(dialog)).toContain('a');
+  expect(field).toHaveValue('b, c');
+
+  // Room for two more: Enter adds each, not "b, c".
+  await user.click(within(dialog).getByRole('button', { name: 'Remove tag 00' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Remove tag 01' }));
+  await user.type(field, '{Enter}');
+  expect(chips(dialog)).toEqual(expect.arrayContaining(['a', 'b', 'c']));
+  expect(chips(dialog)).not.toContain('b, c');
+  expect(field).toHaveValue('');
+
+  // Save does the same with what is left in the field.
+  await user.click(within(dialog).getByRole('button', { name: 'Remove tag 02' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Remove tag 03' }));
+  await user.type(field, 'd, e');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(patches).toHaveLength(1));
+  expect(patches[0]?.tags).toEqual(expect.arrayContaining(['a', 'b', 'c', 'd', 'e']));
+  expect(patches[0]?.tags).not.toContain('d, e');
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0), TIMEOUT);
+});
+
+test('Enter and the arrows leave an input method alone while it composes', async () => {
+  serveTagged([]);
+  const { user } = renderRoute('/a/art_1', { me: reviewer });
+  await screen.findByTitle('Pricing, v3', {}, TIMEOUT);
+  const dialog = await openFromMenu(user);
+  const field = within(dialog).getByRole('combobox', { name: 'Add a tag' });
+
+  await user.type(field, '태그');
+  // The keydown an IME sends when Enter confirms what it composes.
+  const composing = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    bubbles: true,
+    cancelable: true,
+    isComposing: true,
+  });
+  field.dispatchEvent(composing);
+  expect(composing.defaultPrevented).toBe(false);
+  expect(chips(dialog)).toEqual([]);
+  expect(field).toHaveValue('태그');
+
+  // Once composed, Enter adds it.
+  await user.type(field, '{Enter}');
+  expect(chips(dialog)).toEqual(['태그']);
+});

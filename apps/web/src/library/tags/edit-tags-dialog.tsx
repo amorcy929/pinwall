@@ -55,6 +55,15 @@ function suggestionsFor(
 }
 
 /**
+ * The tags in what was typed: a comma ends one, as when typing. Text of blanks alone stays one
+ * part, so adding it says why it is no tag.
+ */
+function typedTags(text: string): string[] {
+  const parts = text.split(',').filter((part) => part.trim() !== '');
+  return parts.length > 0 ? parts : [text];
+}
+
+/**
  * Changes an artifact's tags: the current ones as chips that can be removed,
  * and a field where Enter or a comma adds what was typed, as it will be
  * stored (trimmed, blanks collapsed, lower case, once). An empty tag, one over
@@ -161,6 +170,8 @@ export function EditTagsDialog({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter and the arrows belong to an input method while it composes (Korean, Japanese, …).
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (suggestions.length === 0) return;
       event.preventDefault();
@@ -179,10 +190,9 @@ export function EditTagsDialog({
     const chosen = listOpen && active >= 0 ? suggestions[active] : undefined;
     // Nothing typed, nothing to add; blanks alone say why they are not a tag.
     if (chosen === undefined && text === '') return;
-    if (add([chosen ?? text]).length === 0) {
-      setText('');
-      setActive(-1);
-    }
+    const left = add(chosen === undefined ? typedTags(text) : [chosen]);
+    setText(left.join(', '));
+    if (left.length === 0) setActive(-1);
   };
 
   const pick = (tag: string) => {
@@ -197,15 +207,25 @@ export function EditTagsDialog({
     event.preventDefault();
     if (save.isPending) return;
     let next = tags;
-    // What is still in the field counts, as if Enter had been pressed.
+    // What is still in the field counts, as if Enter had been pressed: each tag in it.
     if (text.trim() !== '') {
-      const result = withTag(tags, text, t);
-      if ('error' in result) {
-        setFieldError(result.error);
-        input.current?.focus();
-        return;
+      const parts = typedTags(text);
+      for (const [i, part] of parts.entries()) {
+        const result = withTag(next, part, t);
+        if ('error' in result) {
+          setTags(next);
+          setText(
+            parts
+              .slice(i)
+              .map((rest) => rest.trim())
+              .join(', '),
+          );
+          setFieldError(result.error);
+          input.current?.focus();
+          return;
+        }
+        next = result.tags;
       }
-      next = result.tags;
       setTags(next);
       setText('');
     }
