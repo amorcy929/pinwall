@@ -2,7 +2,7 @@
 
 Every release of Pinwall, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.5.0
 
 ### Upgrading from 1.4
 

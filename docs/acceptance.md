@@ -10,6 +10,34 @@ every 1.0 item still holds. Pinwall 1.2 adds `1.2-1` and `1.2-2`, the checks of 
 earlier item still holds. This page holds the record, the steps of each manual check, and how the
 automated part runs.
 
+## 1.5.0
+
+Folders inside a project ([#8](https://github.com/dungnguyenv/pinwall/issues/8)), designed in
+`docs/superpowers/specs/2026-12-03-pinwall-folders-design.md`. It adds no numbered acceptance item:
+the automated suites prove each rule of the spec, on SQLite and Postgres, and every earlier item
+still holds:
+
+- the migration and backups: `apps/server/test/db/migrate.test.ts`,
+  `test/spaces/restore-v10.test.ts` (a 1.4 backup restores with every artifact at the top) and the
+  backup round trip with a folder;
+- folders and their rules: `test/api/folders.test.ts` and `test/spaces/folders.test.ts` (names
+  without case, `/` refused, the cap of 200, archived projects, each role in personal mode,
+  everyone-projects, team mode, a deleted folder's artifacts at the top with their `updated_at`
+  kept, the folder of another project refused, the list filters), with a check after each test
+  that no artifact sits in another project's folder; `test/moderation/transfer.test.ts` and
+  `purge.test.ts`;
+- publishing into a folder: `test/publish/folders.test.ts` (by name, made when missing, at once
+  from two publishes; by id, whatever the folder is called by then; past the cap nothing stored)
+  and `test/mcp/tools-folders.test.ts`;
+- the web app: `apps/web/src/library/folders/folders.test.tsx`, `api/spaces.test.ts` and
+  `review/viewer/review-menu.test.tsx`, and `e2e/folders.spec.ts` in Chromium (make a folder,
+  upload into it, publish into it by name, move an artifact out, delete the folder, every artifact
+  still there, no WCAG 2.1 AA violation).
+
+Item 1.1-6 compares a 1.0.0 installation's answers with the upgraded one's. Every artifact now has
+a `folder`, null for each artifact 1.0.0 made, so `e2e/acceptance/upgrade.spec.ts` checks that it
+is null and leaves it out before comparing.
+
 ## 1.4.0
 
 A minor release without a design spec of its own, so it adds no numbered acceptance item. Each of its
