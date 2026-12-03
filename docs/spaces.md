@@ -85,6 +85,11 @@ folder cannot be shared on its own. Folders only group artifacts, so deleting on
 its artifacts move to the top of the project. An editor's agent can publish into a folder, and makes
 it when the project has no folder of that name. An archived project keeps its folders as they are.
 
+An artifact can carry up to 20 tags, and a tag gathers artifacts across folders. Everyone who sees
+the project sees the tags, on the cards and on the review page, and can filter the project, a folder
+or All artifacts by one; whoever may rename the artifact changes them with **Edit tags…** on its
+review page. An agent sets them when it publishes, with `tags`.
+
 **Adding someone.** In **Members**, type the email address of the person, choose a role, **Editor**
 or **Viewer**, and choose **Add**.
 

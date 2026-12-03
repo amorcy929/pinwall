@@ -4,6 +4,25 @@ Every release of Pinwall, newest first. Versions follow [Semantic Versioning](ht
 
 ## Unreleased
 
+### Upgrading from 1.5
+
+- **No migration.** Tags have been stored since 1.0; the database stays as 1.5.0 left it, so going
+  back to 1.5.0 is only a matter of running the older image.
+
+### Added
+
+- **Tags in the web app** ([#13](https://github.com/dungnguyenv/pinwall/issues/13)). Cards and list
+  rows show an artifact's first three tags, then how many more. The review page shows a tag icon
+  with the count beside the version: whoever may change the artifact opens **Edit tags…** with it,
+  or from the menu beside **Move to folder…**, where the tags are chips to remove and a field adds
+  more on Enter or a comma, as they will be stored (lower case, blanks collapsed), with the
+  project's tags suggested as one types; anyone else sees the list. The project page, a folder's
+  page and All artifacts filter by one tag at a time from a row of the tags of what they list, the
+  most used first with their counts. The tag is in the address (`?tag=`), so a filtered view can be
+  linked, and on the project page a tag gathers every artifact that carries it, whatever folder it
+  is in. In the REST API, `GET /api/v1/tags` counts the tags of what `GET /api/v1/artifacts` lists
+  with the same `project_id` and `folder_id`, at most 100, the most used first.
+
 ### Changed
 
 - **Closing the comment panel hides the pins** ([#12](https://github.com/dungnguyenv/pinwall/issues/12)).
