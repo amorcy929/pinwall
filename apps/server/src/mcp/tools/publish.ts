@@ -51,6 +51,9 @@ const TargetIn = z.object({
     'The name of a new artifact. Default: the title of the entry page.',
   ),
   tags: NEW_ARTIFACT_FIELDS.tags.describe('Tags for a new artifact, at most 20.'),
+  folder: NEW_ARTIFACT_FIELDS.folder.describe(
+    'Folder of the project to put the new artifact in, by name; made if missing.',
+  ),
   replace_server_edits: z.boolean().default(false).describe(FIELDS.replaceServerEdits),
 });
 export type TargetArgs = z.output<typeof TargetIn>;
@@ -89,8 +92,9 @@ export const WRITES = {
  * refused, so an agent that forgets one cannot publish something it did not mean to.
  */
 export function targetFromArgs(a: TargetArgs): PublishTarget {
-  const { artifact_id, expected_version_id, project_id, name, tags } = a;
-  const newArtifact = project_id !== undefined || name !== undefined || tags !== undefined;
+  const { artifact_id, expected_version_id, project_id, name, tags, folder } = a;
+  const newArtifact =
+    project_id !== undefined || name !== undefined || tags !== undefined || folder !== undefined;
   if (artifact_id === undefined) {
     // An expected version with nothing to replace would silently start a new artifact.
     if (expected_version_id !== undefined) throw badRequest(t('mcp.publish.mixedTarget'));
@@ -98,6 +102,7 @@ export function targetFromArgs(a: TargetArgs): PublishTarget {
       ...(project_id === undefined ? {} : { project_id }),
       ...(name === undefined ? {} : { name }),
       ...(tags === undefined ? {} : { tags }),
+      ...(folder === undefined ? {} : { folder }),
     });
   }
   if (newArtifact) throw badRequest(t('mcp.publish.mixedTarget'));

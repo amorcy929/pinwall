@@ -54,6 +54,8 @@ export interface ArtifactOut {
   open_thread_count: number;
   /** Whether the current version was made with `edit_artifact`, set where the list says so. */
   edited_on_server?: boolean;
+  /** The name of the folder of its project it is in; absent at the top of the project. */
+  folder?: string;
   /** The review page, which follows the newest version. */
   review_url: string;
 }

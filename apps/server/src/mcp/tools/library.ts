@@ -5,7 +5,8 @@ import { type SpaceFields, spaceFieldsOf } from '../../api/projects.ts';
 import { enforceRateLimit, RATE_RULES } from '../../auth/rate-limits.ts';
 import type { ArtifactRow, ProjectRow, VersionRow } from '../../db/schema.ts';
 import type { AppDeps } from '../../deps.ts';
-import { getArtifact, listArtifacts, SEARCH_MAX_CHARS } from '../../domain/artifacts.ts';
+import { getArtifact, listArtifacts, NO_FOLDER, SEARCH_MAX_CHARS } from '../../domain/artifacts.ts';
+import { findFolder, listFolders } from '../../domain/folders.ts';
 import {
   createProject,
   DEFAULT_PROJECT_ID,
@@ -21,7 +22,7 @@ import {
   listVersionFiles,
   listVersions,
 } from '../../domain/versions.ts';
-import { badRequest } from '../../lib/errors.ts';
+import { badRequest, notFound } from '../../lib/errors.ts';
 import { t } from '../../lib/i18n.ts';
 import { DESCRIPTIONS, FIELDS } from '../descriptions.ts';
 import { flatten, formatBytes, withMore } from '../format.ts';
@@ -65,6 +66,13 @@ const CreateProjectIn = z.object({
 
 const ListArtifactsIn = z.object({
   project_id: projectIdField.describe(`Only artifacts of this project. ${FIELDS.projectId}`),
+  folder: z
+    .string()
+    .max(100)
+    .optional()
+    .describe(
+      'With project_id: only artifacts in the folder of this name; "" for those in no folder.',
+    ),
   tag: z.string().min(1).max(200).optional().describe('Only artifacts with this tag.'),
   query: z
     .string()
@@ -125,6 +133,7 @@ function toArtifactOut(summary: ArtifactSummary): ArtifactOut {
     current_version: current === null ? null : { id: current.id, number: current.number },
     open_thread_count: summary.open_thread_count,
     review_url: summary.links.review,
+    ...(summary.folder === null ? {} : { folder: summary.folder.name }),
   };
 }
 
@@ -221,6 +230,8 @@ function artifactDetails(a: ArtifactOut): string {
       ? []
       : [t('mcp.artifact.tags', { tags: a.tags.map(flatten).join(', ') })]),
     ...(a.edited_on_server === true ? [t('mcp.artifact.editedOnServer')] : []),
+    // A folder's name is a person's: one line, whatever it holds.
+    ...(a.folder === undefined ? [] : [t('mcp.artifact.folder', { folder: flatten(a.folder) })]),
   ].join('; ');
 }
 
@@ -300,6 +311,30 @@ async function changeLines(
 }
 
 /**
+ * The `folderId` of `listArtifacts` that `list_artifacts`' `folder` names: `NO_FOLDER` for `""`,
+ * else the id of the project's folder of that name (404 when it has none, and for a project
+ * `scope` does not see). A folder needs a project (400).
+ */
+async function folderFilter(
+  deps: AppDeps,
+  scope: Scope,
+  a: { project_id?: string; folder?: string },
+): Promise<string | undefined> {
+  if (a.folder === undefined) return undefined;
+  if (a.project_id === undefined) {
+    throw badRequest(t('mcp.artifacts.folderProject'), { field: 'folder' });
+  }
+  if (a.folder.trim() === '') return NO_FOLDER;
+  const folder = await findFolder(deps.db.db, scope, a.project_id, a.folder);
+  if (folder === null) {
+    throw notFound(t('mcp.artifacts.noFolder', { name: flatten(a.folder.trim()) }), {
+      field: 'folder',
+    });
+  }
+  return folder.id;
+}
+
+/**
  * The library tools: read the projects (and the instructions and notes agents publish by), create
  * a project, list and search artifacts, and read one artifact with its versions and files. They
  * read through the same services as `/api/v1`, so a caller sees what the API shows them.
@@ -356,9 +391,21 @@ export const libraryTools: ToolModule = (server, ctx) => {
       const guidance = project.has_instructions
         ? `${t('mcp.project.followInstructions')}\n\n${row.instructions}`
         : t('mcp.project.noInstructions');
+      const folders = await listFolders(deps.db.db, viewer, row.id);
       return [
         heading,
         guidance,
+        ...(folders.length === 0
+          ? []
+          : [
+              t('mcp.project.folders'),
+              ...folders.map((folder) =>
+                t('mcp.project.folderItem', {
+                  name: flatten(folder.name),
+                  count: folder.artifact_count,
+                }),
+              ),
+            ]),
         // What `whoami` says too, so that publishing needs no other call first.
         t('mcp.project.notes'),
         ...authoringNotes(deps.config).map((note) => `- ${note}`),
@@ -403,8 +450,10 @@ export const libraryTools: ToolModule = (server, ctx) => {
           });
       }
       const viewer = scope();
+      const folderId = await folderFilter(deps, viewer, a);
       const { items, nextCursor } = await listArtifacts(deps, viewer, {
         ...(a.project_id === undefined ? {} : { projectId: a.project_id }),
+        ...(folderId === undefined ? {} : { folderId }),
         ...(a.tag === undefined ? {} : { tag: a.tag }),
         ...(query === undefined ? {} : { q: query }),
         limit: a.limit,
