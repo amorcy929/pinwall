@@ -31,6 +31,13 @@ involved, and every earlier item still holds:
 - the pins: `apps/web/src/review/viewer/pins.test.tsx` (the panel, comment mode, a comment being
   written, a phone) and the share viewer's test in `pages/share/share-page.test.tsx`.
 
+Tagged `v1.6.0` at `75d4140` on 2026-12-03. 1.6.0 (`sha256:3a9918bb…bfff82`) went live on
+`pinwall.ap.vn` the same day, after a backup of 1.5.0. Checked there: `version` prints `1.6.0` and
+the pod runs that digest; the database's last migration is still `0005_folders`; the log since start
+has no warning or error; `healthz` and `readyz` answer 200; `/mcp` without a token answers 401 with
+the resource metadata on `pinwall.ap.vn`, and so does `GET /api/v1/tags`; the public config still
+says `personal`, `approved` and `content-domain`.
+
 ## 1.5.0
 
 Folders inside a project ([#8](https://github.com/dungnguyenv/pinwall/issues/8)), designed in
@@ -223,6 +230,11 @@ the date, the commit, what ran, who ran it and the outcome. Keep older rows.
 | 2026-12-03 | `63b746b` | GitHub Actions CI on PR #11 (all seven jobs) | GitHub Actions | pass |
 | 2026-12-03 | `63b746b` | GitHub Actions CI on `main`: `folders.test.tsx` failed once, a refetch the drop test left running landing in the next test; the test now waits for it | GitHub Actions | fail |
 | 2026-12-03 | `63b746b` (`v1.5.0`) | `release.yml`: tag check, CI, image for amd64 and arm64, cosign signature, provenance and SBOM attestations, chart push, GitHub release, all on the first attempt. Afterwards: `1.5.0`, `1.5`, `1` and `latest` all give `sha256:bfc61cfe…6de6c6`; `cosign verify` with the release workflow's identity; `gh attestation verify` for the provenance; the chart's values carry that digest; `version` prints `1.5.0` | controller | pass |
+| 2026-12-03 | `51e5efe` | GitHub Actions CI on PR #14 (#12, all seven jobs) | GitHub Actions | pass |
+| 2026-12-03 | `bab10cf` (#13 before its rebase onto `51e5efe`) | `pnpm lint`, `pnpm typecheck`, `pnpm i18n:check`, `pnpm test` on SQLite (shared 44, pdf-viewer 15, tools 263, annotator 83, web 857, server 2,765), the server suites on SQLite and Postgres (4,611), the e2e web shell, folders and tags specs in Chromium, the review suite's Chromium projects | controller | pass |
+| 2026-12-03 | `ba99841` | After the rebase and the review fixes: `pnpm lint`, `pnpm typecheck`, `pnpm i18n:check`, web 863, shared 44, server 2,765 on SQLite, tools 263 | controller | pass |
+| 2026-12-03 | `75d4140` | GitHub Actions CI on PR #15 and on `main` (all seven jobs) | GitHub Actions | pass |
+| 2026-12-03 | `75d4140` (`v1.6.0`) | `release.yml`: tag check, CI, image for amd64 and arm64, cosign signature, provenance and SBOM attestations, chart push, GitHub release, all on the first attempt. Afterwards: `1.6.0`, `1.6`, `1` and `latest` all give `sha256:3a9918bb…bfff82`; `cosign verify` with the release workflow's identity; `gh attestation verify` for the provenance; the chart's values carry that digest; `version` prints `1.6.0` | controller | pass |
 
 ## Results
 
