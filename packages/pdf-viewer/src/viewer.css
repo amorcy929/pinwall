@@ -1,0 +1,208 @@
+/*
+ * The PDF viewer page: PDF.js's stylesheet for its pages, text layer and links, then Pinwall's
+ * own. A quiet bar along the top (the page count at the left, zoom at the right, so the review
+ * screen's notices, which float at the top centre, never hide them), and the pages below on a
+ * soft ground, in light and dark by the reader's setting. The pages themselves stay as the PDF
+ * paints them. Colors are those of Pinwall's Markdown pages.
+ */
+@import "pdfjs-dist/web/pdf_viewer.css";
+
+:root {
+  color-scheme: light dark;
+  --pw-bg: #ffffff;
+  --pw-fg: #1d1f23;
+  --pw-muted: #5c616b;
+  --pw-line: #e1e3e8;
+  --pw-soft: #f4f5f7;
+  --pw-hover: #e9ebef;
+  --pw-accent: #2f6fdf;
+  --pw-page-edge: rgb(0 0 0 / 0.08);
+  --pw-page-shadow: rgb(0 0 0 / 0.08);
+  --pw-bar-height: 2.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pw-bg: #17181b;
+    --pw-fg: #e4e6ea;
+    --pw-muted: #a3a8b3;
+    --pw-line: #2c2f36;
+    --pw-soft: #202227;
+    --pw-hover: #2a2d33;
+    --pw-accent: #5b95f0;
+    --pw-page-edge: rgb(0 0 0 / 0.5);
+    --pw-page-shadow: rgb(0 0 0 / 0.35);
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pw-soft);
+  color: var(--pw-fg);
+  font:
+    14px / 1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+}
+
+.pw-pdf-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  height: var(--pw-bar-height);
+  padding: 0 0.5rem 0 0.875rem;
+  border-bottom: 1px solid var(--pw-line);
+  background: var(--pw-bg);
+}
+
+.pw-pdf-count {
+  margin: 0 auto 0 0;
+  color: var(--pw-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pw-pdf-button {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pw-muted);
+  cursor: pointer;
+}
+
+.pw-pdf-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pw-pdf-button:hover:not(:disabled),
+.pw-pdf-button[aria-pressed="true"] {
+  background: var(--pw-hover);
+  color: var(--pw-fg);
+}
+
+.pw-pdf-button:focus-visible {
+  outline: 2px solid var(--pw-accent);
+  outline-offset: 1px;
+}
+
+.pw-pdf-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* The pages scroll here; the gutter stays, so fitting to width never chases the scroll bar. */
+.pw-pdf-scroll {
+  position: absolute;
+  inset: var(--pw-bar-height) 0 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.pw-pdf-scroll:focus-visible {
+  outline: 2px solid var(--pw-accent);
+  outline-offset: -2px;
+}
+
+.pw-pdf-scroll .pdfViewer {
+  padding: 0.5rem 0 1rem;
+}
+
+/* PDF.js leaves a transparent border round each page; its edge and shadow are drawn in it. */
+.pdfViewer .page .canvasWrapper {
+  box-shadow:
+    0 0 0 1px var(--pw-page-edge),
+    0 1px 3px var(--pw-page-shadow);
+}
+
+/* PDF.js's own loading image is not shipped: a page waiting to render shows a quiet ring. */
+.pdfViewer .page.loadingIcon::after {
+  inset: calc(50% - 0.75rem) auto auto calc(50% - 0.75rem);
+  width: 1.5rem;
+  height: 1.5rem;
+  box-sizing: border-box;
+  border: 2px solid var(--pw-line);
+  border-top-color: var(--pw-muted);
+  border-radius: 50%;
+  background: none;
+  animation: pw-pdf-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdfViewer .page.loadingIcon::after {
+    animation: none;
+  }
+}
+
+@keyframes pw-pdf-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The loading line, or why the PDF cannot be shown. A quick load never shows the line. */
+.pw-pdf-status {
+  position: absolute;
+  inset: var(--pw-bar-height) 0 auto;
+  margin: 0;
+  padding: 3rem 1.5rem;
+  color: var(--pw-muted);
+  text-align: center;
+}
+
+[data-state="loading"] .pw-pdf-status {
+  animation: pw-pdf-appear 150ms ease-out 400ms backwards;
+}
+
+[data-state="shown"] .pw-pdf-status {
+  display: none;
+}
+
+[data-state="failed"] .pw-pdf-bar,
+[data-state="failed"] .pw-pdf-scroll {
+  display: none;
+}
+
+[data-state="failed"] .pw-pdf-status {
+  inset: 0 0 auto;
+  color: var(--pw-fg);
+}
+
+@keyframes pw-pdf-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.pw-pdf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
