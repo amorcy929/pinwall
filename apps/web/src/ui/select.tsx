@@ -7,7 +7,9 @@ import { CONTROL_CLASS } from './input.tsx';
 /**
  * A labelled single-choice list on Radix Select (keyboard, typeahead, screen
  * readers). An option's `detail` shows after its label in the list only: the
- * closed select shows the label alone.
+ * closed select shows the label alone. An option's `lang` names the language
+ * its label is written in when that is not the page's, so a screen reader
+ * says it right.
  */
 export function Select({
   label,
@@ -22,7 +24,7 @@ export function Select({
   label: string;
   value: string;
   onValueChange(value: string): void;
-  options: { value: string; label: string; detail?: string }[];
+  options: { value: string; label: string; detail?: string; lang?: string }[];
   disabled?: boolean;
   /** Keeps the label for screen readers only, for selects whose purpose is clear in context. */
   hideLabel?: boolean;
@@ -72,6 +74,7 @@ export function Select({
                 <RadixSelect.Item
                   key={option.value}
                   value={option.value}
+                  lang={option.lang}
                   className="relative flex h-9 cursor-pointer select-none items-center rounded-md pr-9 pl-2.5 text-base outline-offset-[-2px] data-disabled:cursor-not-allowed data-highlighted:bg-surface-muted data-disabled:opacity-50"
                 >
                   <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>

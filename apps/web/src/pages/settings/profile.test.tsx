@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { qk } from '../../api/keys.ts';
 import i18n from '../../i18n.ts';
 import { fx } from '../../test/fixtures.ts';
+import { addCatalog } from '../../test/language.ts';
 import { serveSidebar } from '../../test/library.ts';
 import { renderRoute } from '../../test/render.tsx';
 import { API, apiError, server } from '../../test/server.ts';
@@ -143,4 +144,77 @@ test('an SSO user without an email is told so', async () => {
   serveAccount({ me: { kind: 'oidc', credentials: null, email: null } });
   renderRoute('/settings/profile');
   expect(await screen.findByText('No email address')).toBeInTheDocument();
+});
+
+test('with English alone there is no language to choose', async () => {
+  serveAccount();
+  renderRoute('/settings/profile');
+  await screen.findByRole('textbox', { name: 'Name' });
+  expect(screen.queryByRole('heading', { name: 'Language' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+});
+
+test('with a translation, the language is chosen here and applies at once', async () => {
+  addCatalog();
+  serveAccount();
+  // jsdom's browser asks for en-US, then en.
+  const { user } = renderRoute('/settings/profile');
+
+  const select = await screen.findByRole('combobox', { name: 'Language' });
+  expect(select).toHaveTextContent('Browser default (English)');
+  await user.click(select);
+  const options = within(await screen.findByRole('listbox'));
+  // Each language in its own language, so a reader finds theirs whatever the page is in.
+  expect(options.getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Browser default (English)',
+    'English',
+    'Deutsch',
+  ]);
+  expect(options.getByRole('option', { name: 'Deutsch' })).toHaveAttribute('lang', 'de');
+  await user.click(options.getByRole('option', { name: 'Deutsch' }));
+
+  // No reload: the page, the settings around it and the tab title change in place.
+  expect(await screen.findByRole('heading', { name: 'Deine Angaben' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Sprache' })).toHaveTextContent('Deutsch');
+  await waitFor(() => expect(document.title).toBe('Profil · Pinwall'));
+  expect(document.documentElement.lang).toBe('de');
+  // A string the translation does not have yet stays English.
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+  expect(localStorage.getItem('pinwall:language')).toBe('de');
+
+  await user.click(screen.getByRole('combobox', { name: 'Sprache' }));
+  await user.click(
+    within(await screen.findByRole('listbox')).getByRole('option', {
+      name: 'Browser-Standard (English)',
+    }),
+  );
+  expect(await screen.findByRole('heading', { name: 'Your details' })).toBeInTheDocument();
+  expect(document.documentElement.lang).toBe('en');
+  expect(localStorage.getItem('pinwall:language')).toBe(null);
+});
+
+test('an SSO user chooses the language too', async () => {
+  addCatalog();
+  serveAccount({ me: { kind: 'oidc', credentials: null } });
+  renderRoute('/settings/profile');
+  expect(await screen.findByRole('combobox', { name: 'Language' })).toBeInTheDocument();
+});
+
+test('a language that does not load leaves everything as it was', async () => {
+  addCatalog('de', () => Promise.reject(new Error('chunk gone')));
+  serveAccount();
+  const { user } = renderRoute('/settings/profile');
+
+  await user.click(await screen.findByRole('combobox', { name: 'Language' }));
+  await user.click(
+    within(await screen.findByRole('listbox')).getByRole('option', { name: 'Deutsch' }),
+  );
+
+  expect(await screen.findByText(t('web.language.loadFailed'))).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent(
+    'Browser default (English)',
+  );
+  expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument();
+  expect(localStorage.getItem('pinwall:language')).toBe(null);
 });

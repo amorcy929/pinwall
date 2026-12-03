@@ -7,18 +7,27 @@ import { useMe, usePublicConfig } from '../../api/session.ts';
 import { usePageTitle } from '../../lib/page-title.ts';
 import { Avatar, Button, Field, Input, toast } from '../../ui/index.ts';
 import { FormAlert } from '../auth/auth-layout.tsx';
+import { LanguageCard } from './language-card.tsx';
 import { CardBody, SettingsCard } from './settings-card.tsx';
 
 const MAX_NAME = 100;
 const MAX_EMAIL = 254;
 
-/** `/settings/profile`: the owner edits their name and email; single sign-on users only read them. */
+/**
+ * `/settings/profile`: the owner edits their name and email; single sign-on users only read them.
+ * Everyone chooses the language of the app in this browser, once there is more than one.
+ */
 export function ProfilePage() {
   const { t } = useTranslation();
   usePageTitle(t('web.settings.profile'));
   const { data: me } = useMe();
   if (!me) return null;
-  return me.kind === 'owner' ? <OwnerProfile me={me} /> : <ManagedProfile me={me} />;
+  return (
+    <>
+      {me.kind === 'owner' ? <OwnerProfile me={me} /> : <ManagedProfile me={me} />}
+      <LanguageCard />
+    </>
+  );
 }
 
 function OwnerProfile({ me }: { me: Me }) {
