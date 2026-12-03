@@ -38,6 +38,14 @@ Item 1.1-6 compares a 1.0.0 installation's answers with the upgraded one's. Ever
 a `folder`, null for each artifact 1.0.0 made, so `e2e/acceptance/upgrade.spec.ts` checks that it
 is null and leaves it out before comparing.
 
+Tagged `v1.5.0` at `63b746b` on 2026-12-03. 1.5.0 (`sha256:bfc61cfe…6de6c6`) went live on
+`pinwall.ap.vn` the same day, after a backup of 1.4.0. Checked there: `version` prints `1.5.0` and
+the pod runs that digest; the database lists `0005_folders` among its migrations, with no folder
+yet and its 42 artifacts at the top of their projects; the log since start has no warning or
+error; `healthz` and `readyz` answer 200; `/mcp` without a token answers 401 with the resource
+metadata on `pinwall.ap.vn`; the public config still says `personal`, `approved` and
+`content-domain`.
+
 ## 1.4.0
 
 A minor release without a design spec of its own, so it adds no numbered acceptance item. Each of its
@@ -188,6 +196,12 @@ the date, the commit, what ran, who ran it and the outcome. Keep older rows.
 | 2026-12-03 | `6502490` | GitHub Actions CI on PR #10: Lint failed on `pnpm-workspace.yaml` quoting and Acceptance lacked Firefox; both fixed in `0ca5bb9` | GitHub Actions | fail |
 | 2026-12-03 | `4e0862f` | GitHub Actions CI on PR #10 and on `main` (all seven jobs) | GitHub Actions | pass |
 | 2026-12-03 | `4e0862f` (`v1.4.0`) | `release.yml`: tag check, CI, image for amd64 and arm64, cosign signature, provenance and SBOM attestations, chart push, GitHub release, all on the first attempt. Afterwards: `1.4.0`, `1.4`, `1` and `latest` all give `sha256:5663c3cf…8360`; `cosign verify` with the release workflow's identity; `gh attestation verify` for the provenance; the chart's values carry that digest; `version` prints `1.4.0` | controller | pass |
+| 2026-12-03 | `4e92c8e` | `pnpm lint`, `pnpm typecheck`, `pnpm i18n:check`, `pnpm test` on SQLite (shared 43, pdf-viewer 15, tools 263, annotator 83, web 838, server 2,751), the server suites on SQLite and Postgres (4,583), the e2e web shell suite with `e2e/folders.spec.ts` in Chromium | controller | pass |
+| 2026-12-03 | `c039471` | After the review fixes: the folder, publish and OpenAPI server suites on SQLite and Postgres, the web folder, review and upload suites, `pnpm typecheck`, `pnpm lint`, `e2e/folders.spec.ts` | controller | pass |
+| 2026-12-03 | `0817eba` | GitHub Actions CI on PR #11: Acceptance 1.1-6 failed, as every artifact now answers with `folder`; fixed in `34ec0bf` | GitHub Actions | fail |
+| 2026-12-03 | `63b746b` | GitHub Actions CI on PR #11 (all seven jobs) | GitHub Actions | pass |
+| 2026-12-03 | `63b746b` | GitHub Actions CI on `main`: `folders.test.tsx` failed once, a refetch the drop test left running landing in the next test; the test now waits for it | GitHub Actions | fail |
+| 2026-12-03 | `63b746b` (`v1.5.0`) | `release.yml`: tag check, CI, image for amd64 and arm64, cosign signature, provenance and SBOM attestations, chart push, GitHub release, all on the first attempt. Afterwards: `1.5.0`, `1.5`, `1` and `latest` all give `sha256:bfc61cfe…6de6c6`; `cosign verify` with the release workflow's identity; `gh attestation verify` for the provenance; the chart's values carry that digest; `version` prints `1.5.0` | controller | pass |
 
 ## Results
 
