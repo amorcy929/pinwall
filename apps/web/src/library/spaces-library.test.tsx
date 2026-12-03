@@ -172,7 +172,7 @@ test("All artifacts uploads into the person's own default project, never a share
   const { user } = renderRoute('/', { config: PERSONAL });
   await screen.findByRole('list', { name: 'Projects' });
 
-  await user.click(within(main()).getByRole('button', { name: t('web.upload.action') }));
+  await user.click(await within(main()).findByRole('button', { name: t('web.upload.action') }));
   expect(
     await screen.findByRole('dialog', { name: t('web.upload.title', { project: 'Default' }) }),
   ).toBeInTheDocument();
@@ -195,7 +195,7 @@ test('with no default project of their own, the upload names the default project
   const { user } = renderRoute('/', { config: PERSONAL });
   await screen.findByRole('list', { name: 'Shared with me' });
 
-  await user.click(within(main()).getByRole('button', { name: t('web.upload.action') }));
+  await user.click(await within(main()).findByRole('button', { name: t('web.upload.action') }));
   expect(
     await screen.findByRole('dialog', {
       name: t('web.upload.title', { project: t('web.upload.defaultProject') }),
