@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@pinwall/annotator": "workspace:*",
+    "@pinwall/pdf-viewer": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
     "@types/busboy": "^1.5.5",
     "@types/markdown-it": "^14.2.0",

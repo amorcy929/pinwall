@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   contentTypeFor,
   hasRasterSignature,
+  isPdfType,
   isRasterImage,
   isTextType,
 } from '../../src/content/mime.ts';
@@ -48,6 +49,9 @@ test('classifies text and raster types', () => {
     expect(isRasterImage(contentTypeFor(p))).toBe(true);
   expect(isRasterImage(contentTypeFor('a.svg'))).toBe(false);
   expect(isRasterImage('IMAGE/PNG')).toBe(true);
+  expect(isPdfType(contentTypeFor('A.PDF'))).toBe(true);
+  expect(isPdfType('Application/PDF; name="x"')).toBe(true);
+  expect(isPdfType(contentTypeFor('a.html'))).toBe(false);
 });
 
 /** An ISO media `ftyp` box: size, type, major brand, minor version, compatible brands. */

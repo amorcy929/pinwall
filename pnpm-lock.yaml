@@ -254,6 +254,9 @@ importers:
       '@pinwall/annotator':
         specifier: workspace:*
         version: link:../../packages/annotator
+      '@pinwall/pdf-viewer':
+        specifier: workspace:*
+        version: link:../../packages/pdf-viewer
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0

@@ -9,15 +9,16 @@ import { loggablePath } from '../http/logging.ts';
 import { AppError } from '../lib/errors.ts';
 import { RESERVED_DIR } from '../publish/paths.ts';
 import { type ContentErrorKind, renderContentErrorPage } from './error-page.ts';
-import { contentBaseUrl, type ResolvedGrant, resolveGrant } from './grants.ts';
-import type { ContentHooks, HtmlTransform } from './hooks.ts';
+import { contentBaseUrl, contentUrl, type ResolvedGrant, resolveGrant } from './grants.ts';
+import type { ContentHooks, HtmlTransform, ReservedAsset } from './hooks.ts';
 import {
   MARKDOWN_RENDER_MAX_BYTES,
   renderMarkdownPage,
   renderMarkdownTooLargePage,
 } from './markdown.ts';
 import { SCAN_MAX_BYTES } from './metadata.ts';
-import { isHtmlType, isMarkdownType } from './mime.ts';
+import { isHtmlType, isMarkdownType, isPdfType } from './mime.ts';
+import { renderPdfViewerPage } from './pdf-page.ts';
 
 /** Single-domain mode: content runs in an opaque origin, never the app's (no allow-same-origin). */
 export const CONTENT_SANDBOX_CSP =
@@ -58,6 +59,12 @@ const SLICE_BYTES = 65_536;
 
 /** Directory requests try these, in order. */
 const INDEX_NAMES = ['index.html', 'index.md'] as const;
+
+/**
+ * Every answer for a PDF varies on `Sec-Fetch-Dest`: its URL is Pinwall's viewer page in a frame
+ * and the stored file for anything else, so a cache must not give one as the other.
+ */
+const VARY_DEST: Readonly<Record<string, string>> = { Vary: 'Sec-Fetch-Dest' };
 
 /** What a content URL answers to; `OPTIONS` only as a CORS preflight. */
 const ALLOW = 'GET, HEAD, OPTIONS';
@@ -268,6 +275,12 @@ function isTopLevel(c: Context<AppEnv>): boolean {
   return destination === undefined || destination === 'document';
 }
 
+/** Whether the request loads a document into a frame: `Sec-Fetch-Dest: iframe` or `frame`. */
+function isFrameLoad(c: Context<AppEnv>): boolean {
+  const destination = c.req.header('sec-fetch-dest');
+  return destination === 'iframe' || destination === 'frame';
+}
+
 /**
  * The segments of the stored path a request path names: each segment percent-decoded, then NFC
  * (stored paths are NFC; macOS sends NFD). Null when no stored path can match: a malformed
@@ -290,14 +303,27 @@ function decodePath(rawPath: string): string[] | null {
   return segments;
 }
 
+/**
+ * The file `name` names under `__pinwall/`: one of `hooks.reservedAssets`, else a file of one of
+ * `hooks.reservedFolders`, by the folder its first segment names.
+ */
+function findReservedAsset(hooks: ContentHooks, name: string): ReservedAsset | undefined {
+  const assets = hooks.reservedAssets ?? {};
+  if (Object.hasOwn(assets, name)) return assets[name];
+  const slash = name.indexOf('/');
+  if (slash <= 0) return undefined;
+  const folders = hooks.reservedFolders ?? {};
+  const folder = name.slice(0, slash);
+  return Object.hasOwn(folders, folder) ? folders[folder]?.(name.slice(slash + 1)) : undefined;
+}
+
 function reservedAsset(
   c: Context<AppEnv>,
   hooks: ContentHooks,
   name: string,
   framedOnly: boolean,
 ): Response {
-  const assets = hooks.reservedAssets ?? {};
-  const asset = Object.hasOwn(assets, name) ? assets[name] : undefined;
+  const asset = findReservedAsset(hooks, name);
   if (asset === undefined) return contentErrorResponse(c, 'not_found', framedOnly);
   const body = asset.body();
   return reply(
@@ -342,12 +368,13 @@ async function findFile(
 }
 
 /**
- * Serves one stored file. Two kinds of response are not the stored bytes, so they take no range
+ * Serves one stored file. Three kinds of response are not the stored bytes, so they take no range
  * and carry an ETag of their own (SHA-256 of the body): a Markdown file as a rendered page (the
- * stored file itself is `?source`), and, in a review grant, an HTML page after
- * `transformReviewHtml`. Only an HTML page of up to `REVIEW_HTML_MAX_BYTES` that fits in
- * `REVIEW_HTML_HELD_BYTES` is transformed; any other file streams from the blob store as stored.
- * `requestPath` is the path the request named; `''` is the grant's root.
+ * stored file itself is `?source`); a PDF loaded into a frame, as Pinwall's PDF viewer page (any
+ * other load of it, the viewer's own included, gets the stored file); and, in a review grant, an
+ * HTML page after `transformReviewHtml`. Only an HTML page of up to `REVIEW_HTML_MAX_BYTES` that
+ * fits in `REVIEW_HTML_HELD_BYTES` is transformed; any other file streams from the blob store as
+ * stored. `requestPath` is the path the request named; `''` is the grant's root.
  */
 async function serveFile(
   c: Context<AppEnv>,
@@ -358,53 +385,78 @@ async function serveFile(
 ): Promise<Response> {
   const transform = resolved.grant.mode === 'review' ? hooks.transformReviewHtml : undefined;
   if (isMarkdownType(file.content_type) && !new URL(c.req.url).searchParams.has('source')) {
-    return servePage(c, resolved, file, requestPath, { markdown: true, transform, held: null });
+    return servePage(c, resolved, file, requestPath, { page: 'markdown', transform, held: null });
+  }
+  if (isPdfType(file.content_type)) {
+    // The browser's own PDF viewer never opens in the sandbox content runs in, so a frame gets
+    // Pinwall's, in a review grant with the annotator, as a Markdown page. A top-level load (Open
+    // raw page), the viewer's own requests for the file, an <embed> and a download get the file.
+    if (!isFrameLoad(c)) return serveStored(c, resolved, file, false, VARY_DEST);
+    return servePage(c, resolved, file, requestPath, {
+      page: 'pdf',
+      transform,
+      held: null,
+      headers: VARY_DEST,
+    });
   }
   if (transform !== undefined && isHtmlType(file.content_type)) {
     if (file.size > REVIEW_HTML_MAX_BYTES) return serveStored(c, resolved, file, false);
     const held = c.var.deps.inFlight.take(REVIEW_HTML_HELD, file.size);
     if (held === null) return serveStored(c, resolved, file, true);
-    return servePage(c, resolved, file, requestPath, { markdown: false, transform, held });
+    return servePage(c, resolved, file, requestPath, { page: 'html', transform, held });
   }
   return serveStored(c, resolved, file, false);
 }
 
 /**
- * A page built in memory: a Markdown file rendered (`markdown`), or an HTML file as stored, then
- * passed through `transform` when there is one. `held` gives back what the body takes of
+ * A page built in memory: a Markdown file rendered (`markdown`), the viewer page of a PDF (`pdf`,
+ * made without reading the file), or an HTML file as stored (`html`), then passed through
+ * `transform` when there is one. `held` gives back what the body takes of
  * `REVIEW_HTML_HELD_BYTES` once the response is sent or abandoned, or at once when there is no
- * body to send (HEAD, 304) or the page cannot be built.
+ * body to send (HEAD, 304) or the page cannot be built. `headers` go on every answer.
  */
 async function servePage(
   c: Context<AppEnv>,
   { grant, version, framedOnly }: ResolvedGrant,
   file: VersionFileRow,
   requestPath: string,
-  o: { markdown: boolean; transform: HtmlTransform | undefined; held: (() => void) | null },
+  o: {
+    page: 'markdown' | 'pdf' | 'html';
+    transform: HtmlTransform | undefined;
+    held: (() => void) | null;
+    headers?: Readonly<Record<string, string>>;
+  },
 ): Promise<Response> {
   const { deps } = c.var;
   const framed = framedOnly === true;
   const giveBack = o.held ?? (() => {});
+  const baseUrl = contentBaseUrl(deps.config, grant.token);
   let body: Buffer;
   try {
     // The page's stylesheet link is relative to the URL it is requested at: the root of the
     // grant for an entry in a folder, the file's own path otherwise.
     const pagePath = requestPath === '' ? (file.path.split('/').at(-1) ?? file.path) : file.path;
-    if (o.markdown && file.size > MARKDOWN_RENDER_MAX_BYTES) {
+    if (o.page === 'pdf') {
+      body = Buffer.from(
+        renderPdfViewerPage({
+          title: file.path.split('/').at(-1) ?? file.path,
+          fileUrl: contentUrl(deps.config, grant.token, file.path),
+          baseUrl,
+        }),
+      );
+    } else if (o.page === 'markdown' && file.size > MARKDOWN_RENDER_MAX_BYTES) {
       // Never read: a file of up to `PINWALL_MAX_FILE_BYTES`, escaped into a page, would cost
       // several times its size in memory and block the event loop for every request.
       body = Buffer.from(renderMarkdownTooLargePage(pagePath));
     } else {
       const stored = Buffer.concat(await (await deps.blobs.get(file.sha256)).toArray());
-      body = o.markdown ? Buffer.from(renderMarkdownPage(utf8.decode(stored), pagePath)) : stored;
+      body =
+        o.page === 'markdown'
+          ? Buffer.from(renderMarkdownPage(utf8.decode(stored), pagePath))
+          : stored;
     }
     if (o.transform !== undefined) {
-      body = await o.transform(body, {
-        grant,
-        version,
-        path: file.path,
-        baseUrl: contentBaseUrl(deps.config, grant.token),
-      });
+      body = await o.transform(body, { grant, version, path: file.path, baseUrl });
     }
   } catch (error) {
     giveBack();
@@ -413,12 +465,13 @@ async function servePage(
   const etag = `"${createHash('sha256').update(body).digest('hex')}"`;
   if (noneMatch(c.req.header('if-none-match'), etag)) {
     giveBack();
-    return reply(c, 304, { ETag: etag }, null, framed);
+    return reply(c, 304, { ETag: etag, ...o.headers }, null, framed);
   }
   const headers = {
-    'Content-Type': o.markdown ? HTML : file.content_type,
+    'Content-Type': o.page === 'html' ? file.content_type : HTML,
     'Content-Length': String(body.length),
     ETag: etag,
+    ...o.headers,
   };
   if (o.held === null || c.req.method === 'HEAD') {
     giveBack();
@@ -461,19 +514,22 @@ function heldBody(
  * Serves a file's bytes as stored, streamed from the blob store: whole, or the one range asked
  * for, with the blob's SHA-256 as its ETag. `noStore` keeps a browser from caching a review page
  * served without the annotator only because the memory for it was taken (`REVIEW_HTML_HELD_BYTES`).
+ * `extra` headers go on every answer.
  */
 async function serveStored(
   c: Context<AppEnv>,
   { framedOnly }: ResolvedGrant,
   file: VersionFileRow,
   noStore: boolean,
+  extra: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   const { deps } = c.var;
   const framed = framedOnly === true;
   const etag = `"${file.sha256}"`;
-  const cache: Record<string, string> = noStore
-    ? { 'Cache-Control': 'no-store, no-transform' }
-    : {};
+  const cache: Record<string, string> = {
+    ...extra,
+    ...(noStore ? { 'Cache-Control': 'no-store, no-transform' } : {}),
+  };
   if (noneMatch(c.req.header('if-none-match'), etag)) {
     return reply(c, 304, { ETag: etag, ...cache }, null, framed);
   }
@@ -483,7 +539,7 @@ async function serveStored(
       ? parseRange(c.req.header('range'), file.size)
       : null;
   if (range === 'unsatisfiable') {
-    return reply(c, 416, { 'Content-Range': `bytes */${file.size}` }, null, framed);
+    return reply(c, 416, { 'Content-Range': `bytes */${file.size}`, ...extra }, null, framed);
   }
 
   const headers: Record<string, string> = {
