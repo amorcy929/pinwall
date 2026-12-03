@@ -28,6 +28,14 @@ two changes is proven by the automated suites, and every earlier item still hold
   `translatable-keys.test.ts`, `pages/settings/profile.test.tsx` and `build-layout.test.ts`, with a
   test-only German catalog, and `tools/test/check-i18n.test.ts` for `pnpm i18n:check`.
 
+Tagged `v1.4.0` at `4e0862f` on 2026-12-03. 1.4.0 (`sha256:5663c3cf…8360`) went live on
+`pinwall.ap.vn` the same day, after a backup of 1.3.0. Checked there: `version` prints `1.4.0` and
+the pod runs that digest; `/app/pdf-viewer` holds the viewer's files; the log since start has no
+warning or error; `healthz` and `readyz` answer 200; `/mcp` without a token answers 401 with the
+resource metadata on `pinwall.ap.vn`; the public config still says `personal`, `approved` and
+`content-domain`. A two-page PDF (Latin and Chinese text) published through the MCP tools as
+`art_qfb6pswr4azzxz3anxe8`.
+
 ## 1.3.0
 
 A minor release without a design spec of its own, so it adds no numbered acceptance item. Each of its
@@ -148,6 +156,10 @@ the date, the commit, what ran, who ran it and the outcome. Keep older rows.
 | 2026-11-26 | `ab80d6e` | GitHub Actions CI on PR #7 (all seven jobs). The first attempt's Acceptance job could not install Chromium (an Ubuntu mirror was unreachable); re-running it passed | GitHub Actions | pass |
 | 2026-11-26 | `7a048ab` | GitHub Actions CI on `main` (all seven jobs) | GitHub Actions | pass |
 | 2026-11-26 | `7a048ab` (`v1.3.0`) | `release.yml`: tag check, CI, image for amd64 and arm64, cosign signature, provenance and SBOM attestations, chart push, GitHub release, all on the first attempt. Afterwards: `1.3.0`, `1.3`, `1` and `latest` all give `sha256:f43ee654…0a69`; `cosign verify` with the release workflow's identity; `gh attestation verify` for the provenance; `version` prints `1.3.0` | controller | pass |
+| 2026-12-03 | `6502490` (`4e0862f` without the CI fix `0ca5bb9`) | `biome check`, `pnpm typecheck`, `pnpm i18n:check`, `pnpm build`, `pnpm licenses:check`, `pnpm test` on SQLite (shared 39, pdf-viewer 15, tools 263, annotator 83, web 818, server 2,712), the e2e web shell and review suites (the PDF spec in Chromium and Firefox, single-domain and content-domain) | controller | pass |
+| 2026-12-03 | `6502490` | GitHub Actions CI on PR #10: Lint failed on `pnpm-workspace.yaml` quoting and Acceptance lacked Firefox; both fixed in `0ca5bb9` | GitHub Actions | fail |
+| 2026-12-03 | `4e0862f` | GitHub Actions CI on PR #10 and on `main` (all seven jobs) | GitHub Actions | pass |
+| 2026-12-03 | `4e0862f` (`v1.4.0`) | `release.yml`: tag check, CI, image for amd64 and arm64, cosign signature, provenance and SBOM attestations, chart push, GitHub release, all on the first attempt. Afterwards: `1.4.0`, `1.4`, `1` and `latest` all give `sha256:5663c3cf…8360`; `cosign verify` with the release workflow's identity; `gh attestation verify` for the provenance; the chart's values carry that digest; `version` prints `1.4.0` | controller | pass |
 
 ## Results
 
