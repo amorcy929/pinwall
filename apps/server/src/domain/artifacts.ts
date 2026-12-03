@@ -28,6 +28,8 @@ const SEARCH_MAX_RESULTS = 1000;
 const ID_CHUNK = 500;
 /** `listRecent` never returns more than this many. */
 export const RECENT_MAX = 20;
+/** The `folderId` of `listArtifacts` that keeps the artifacts in no folder. */
+export const NO_FOLDER = 'none';
 
 /** Whitespace and control characters; a run of them inside a tag becomes one space. */
 const BLANKS = /[\s\p{Cc}]+/gu;
@@ -172,13 +174,22 @@ function inActiveProjects(db: Db) {
  * skips one. With `q`, best match first; only the best 1,000 matches `scope` sees can be paged
  * through.
  * Without `projectId`, artifacts of archived projects are left out; with one that does not exist
- * or that `scope` does not see, 404. `q` is folded and cut to `SEARCH_MAX_WORDS` words; a blank
- * `q` is no search.
+ * or that `scope` does not see, 404. `folderId` keeps the artifacts in that folder, or with
+ * `'none'` those in no folder, at the top of their projects; a folder that does not exist, or
+ * that `scope` does not see, lists nothing, as a tag does. `q` is folded and cut to
+ * `SEARCH_MAX_WORDS` words; a blank `q` is no search.
  */
 export async function listArtifacts(
   deps: AppDeps,
   scope: Scope,
-  p: { projectId?: string; tag?: string; q?: string; limit: number; cursor: string | null },
+  p: {
+    projectId?: string;
+    folderId?: string;
+    tag?: string;
+    q?: string;
+    limit: number;
+    cursor: string | null;
+  },
 ): Promise<{ items: ArtifactRow[]; nextCursor: string | null }> {
   const { db, dialect } = deps.db;
   if (p.projectId !== undefined) await getProject(db, scope, p.projectId);
@@ -194,6 +205,12 @@ export async function listArtifacts(
       p.projectId === undefined
         ? query.where('artifacts.project_id', 'in', inActiveProjects(db))
         : query.where('artifacts.project_id', '=', p.projectId);
+    if (p.folderId !== undefined) {
+      query =
+        p.folderId === NO_FOLDER
+          ? query.where('artifacts.folder_id', 'is', null)
+          : query.where('artifacts.folder_id', '=', p.folderId);
+    }
     if (tag !== undefined) {
       query = query.where('artifacts.id', 'in', (eb) =>
         eb.selectFrom('artifact_tags').select('artifact_id').where('tag', '=', tag),

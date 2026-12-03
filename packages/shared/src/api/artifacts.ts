@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { page, Timestamp } from './common.ts';
-import { PublishWarning, wellFormed } from './publish.ts';
+import { page, Timestamp, wellFormed } from './common.ts';
+import { PublishWarning } from './publish.ts';
 
 /** One version as listed: what it holds, where it came from, and whether it is the current one. */
 export const VersionSummary = z.object({
@@ -63,7 +63,12 @@ export const ArtifactSummary = z.object({
     /** The raw files of the newest version. */
     raw: z.string(),
   }),
-  /** Whether the caller may rename, retag or delete the artifact. Sent only in `personal` mode. */
+  /** The folder of the project the artifact is in; `null` at the top of the project. */
+  folder: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /**
+   * Whether the caller may rename, retag, move or delete the artifact. Sent only in `personal`
+   * mode.
+   */
   can_manage: z.boolean().optional(),
 });
 export type ArtifactSummary = z.infer<typeof ArtifactSummary>;
@@ -71,11 +76,16 @@ export type ArtifactSummary = z.infer<typeof ArtifactSummary>;
 export const ArtifactList = page(ArtifactSummary);
 export type ArtifactList = z.infer<typeof ArtifactList>;
 
-/** Only the fields given change; `tags` replaces the whole set. */
+/**
+ * Only the fields given change; `tags` replaces the whole set. `folder_id` puts the artifact in a
+ * folder of its project (after a move, of the new one); `null` takes it out, to the top of the
+ * project.
+ */
 export const UpdateArtifactRequest = z.object({
   name: wellFormed(z.string().trim().min(1).max(200)).optional(),
   project_id: z.string().optional(),
   tags: z.array(wellFormed(z.string())).max(20).optional(),
+  folder_id: z.string().min(1).max(100).nullable().optional(),
 });
 export type UpdateArtifactRequest = z.infer<typeof UpdateArtifactRequest>;
 

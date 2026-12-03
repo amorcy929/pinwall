@@ -60,7 +60,7 @@ const authErrors = {
 const targetErrors = {
   404: error('The artifact or project does not exist (`not_found`)'),
   409: error(
-    'The artifact has a newer version than `expected_version_id` (`version_conflict`), or the project is archived (`conflict`)',
+    'The artifact has a newer version than `expected_version_id` (`version_conflict`), the project is archived (`conflict`), or `folder` names a folder the project would have to make while it holds 200 already (`conflict`, `details.field` `folder`)',
   ),
   410: error('The artifact was deleted (`gone`)'),
 };
@@ -79,6 +79,7 @@ export function toPublishTarget(i: PublishTargetInput): PublishTarget {
     projectId: i.project_id ?? null,
     name: i.name ?? null,
     tags: i.tags ?? [],
+    ...(i.folder === undefined ? {} : { folder: i.folder }),
   };
 }
 
@@ -118,7 +119,7 @@ const createSessionRoute = createRoute({
   tags: ['publishing'],
   summary: 'Create a one-time upload URL',
   description:
-    'Returns an upload URL that publishes one request body to the target, and ready-to-run commands for it. The URL needs no other credential, works once, and expires after `PINWALL_UPLOAD_SESSION_TTL`. The body of `POST <upload_url>` is a tar, tar.gz or zip archive (told by its bytes), or a single file: HTML or Markdown by its Content-Type, anything else named with `?filename=`. With a quota, a body whose `Content-Length` is larger than what is left in the space is refused before it is read, and one that goes over the bytes or files left while it streams stops there (`quota_exceeded`). An upload whose body sends nothing for 60 seconds, or that runs past the deadline of a publish (10 minutes, or the time `PINWALL_MAX_UPLOAD_BYTES` takes at 64 KiB/s when that is longer), ends with 408 `request_timeout`. Counts toward the limit of 60 publishes per user per 10 minutes, shared by every way to publish.',
+    "Returns an upload URL that publishes one request body to the target, and ready-to-run commands for it. A new artifact's `target.folder` names a folder of its project (compared without case), made when the project has no folder of that name; a new version stays in its folder. The URL needs no other credential, works once, and expires after `PINWALL_UPLOAD_SESSION_TTL`. The body of `POST <upload_url>` is a tar, tar.gz or zip archive (told by its bytes), or a single file: HTML or Markdown by its Content-Type, anything else named with `?filename=`. With a quota, a body whose `Content-Length` is larger than what is left in the space is refused before it is read, and one that goes over the bytes or files left while it streams stops there (`quota_exceeded`). An upload whose body sends nothing for 60 seconds, or that runs past the deadline of a publish (10 minutes, or the time `PINWALL_MAX_UPLOAD_BYTES` takes at 64 KiB/s when that is longer), ends with 408 `request_timeout`. Counts toward the limit of 60 publishes per user per 10 minutes, shared by every way to publish.",
   middleware: [
     requireAuth,
     perUser(RATE_RULES.publish),

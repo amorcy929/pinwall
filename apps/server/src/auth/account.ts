@@ -5,6 +5,7 @@ import type {
 import type { Transaction } from 'kysely';
 import type { AuthContext } from '../app.ts';
 import type { DbDialect } from '../db/connect.ts';
+import { isUniqueViolation } from '../db/errors.ts';
 import type { Database, PasskeyRow, UserRow } from '../db/schema.ts';
 import type { AppDeps } from '../deps.ts';
 import { hashPassword } from '../lib/crypto.ts';
@@ -140,17 +141,6 @@ export async function beginAddPasskey(
       transports: passkeyTransports(row),
     })),
   });
-}
-
-/** True when `error` is a database refusing a duplicate value in a unique column. */
-function isUniqueViolation(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-  // PostgreSQL's unique_violation, and SQLite's two codes for a repeated unique or primary key.
-  return (
-    code === '23505' ||
-    code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-    code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
-  );
 }
 
 /**

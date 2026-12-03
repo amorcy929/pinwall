@@ -98,6 +98,7 @@ describe.each(dialects)('version commit on %s', (dialect) => {
       created_by: actor.id,
       created_at: T,
       updated_at: T,
+      folder_id: null,
     });
     expect(version).toEqual({
       id: expect.stringMatching(/^ver_[0-9a-z]{20}$/),

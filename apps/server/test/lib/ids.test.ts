@@ -10,6 +10,7 @@ test('every prefix is accepted', () => {
   for (const prefix of [
     'usr',
     'prj',
+    'fld',
     'art',
     'ver',
     'cmt',

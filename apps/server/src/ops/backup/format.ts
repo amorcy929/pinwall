@@ -29,6 +29,7 @@ export const BACKUP_TABLES = [
   'oauth_tokens',
   'projects',
   'project_members',
+  'folders',
   'artifacts',
   'artifact_tags',
   'artifact_views',
@@ -56,6 +57,7 @@ export const TABLE_KEYS: Record<BackupTable, readonly string[]> = {
   oauth_tokens: ['token_hash'],
   projects: ['id'],
   project_members: ['project_id', 'user_id'],
+  folders: ['id'],
   artifacts: ['id'],
   artifact_tags: ['artifact_id', 'tag'],
   artifact_views: ['user_id', 'artifact_id'],
@@ -75,6 +77,7 @@ export const TABLE_KEYS: Record<BackupTable, readonly string[]> = {
 export const TABLE_SINCE: Partial<Record<BackupTable, string>> = {
   project_members: '0003_spaces',
   instance_settings: '0003_spaces',
+  folders: '0005_folders',
 };
 
 /**

@@ -17,6 +17,7 @@ import {
 } from '../domain/artifacts.ts';
 import { countOpenThreads } from '../domain/comments.ts';
 import { deleteArtifact } from '../domain/deletion.ts';
+import { getFolderNames } from '../domain/folders.ts';
 import { countActiveShareLinks } from '../domain/shares.ts';
 import { can, type ProjectRole, rolesIn, type Scope, scopeOf, seesAll } from '../domain/spaces.ts';
 import { getVersionsById } from '../domain/versions.ts';
@@ -42,6 +43,7 @@ const missing = {
 
 const ArtifactListQuery = ListQuery.extend({
   project_id: z.string().min(1).max(100).optional(),
+  folder_id: z.string().min(1).max(100).optional(),
   tag: z.string().min(1).max(200).optional(),
   q: z.string().max(SEARCH_MAX_CHARS).optional(),
 });
@@ -55,7 +57,7 @@ const listRoute = createRoute({
   path: '/artifacts',
   tags: ['artifacts'],
   summary: 'List or search artifacts',
-  description: `Without \`q\`, the latest updated first. With \`q\`, the best match first: the words of \`q\` (at most 32; letters and digits, accents and case ignored) must each start a word in the name, the tags or the current version's text. Only the best 1,000 matches can be paged. \`tag\` keeps the artifacts with that tag. Artifacts of archived projects are left out unless \`project_id\` names that project.`,
+  description: `Without \`q\`, the latest updated first. With \`q\`, the best match first: the words of \`q\` (at most 32; letters and digits, accents and case ignored) must each start a word in the name, the tags or the current version's text. Only the best 1,000 matches can be paged. \`tag\` keeps the artifacts with that tag. \`folder_id\` keeps those in that folder, and \`folder_id=none\` those in no folder, at the top of their projects; a folder that does not exist or that you cannot see lists nothing. Artifacts of archived projects are left out unless \`project_id\` names that project.`,
   middleware: [requireAuth] as MiddlewareHandler<AppEnv>[],
   security,
   request: { query: ArtifactListQuery },
@@ -113,9 +115,9 @@ const patchRoute = createRoute({
   method: 'patch',
   path: '/artifacts/{id}',
   tags: ['artifacts'],
-  summary: 'Rename, move or tag an artifact',
+  summary: 'Rename, move, file or tag an artifact',
   description:
-    'Only the fields given change, together or not at all. `tags` replaces the whole set; tags are lowercased and trimmed, with at most 20 of 1 to 40 characters. `project_id` moves the artifact to another project, which must not be archived.',
+    "Only the fields given change, together or not at all. `tags` replaces the whole set; tags are lowercased and trimmed, with at most 20 of 1 to 40 characters. `project_id` moves the artifact to another project, which must not be archived; without `folder_id` it lands at the top of that project. `folder_id` puts the artifact in a folder of its project (of the new one, with `project_id`), and `null` takes it out, to the top of the project. Who may rename the artifact may file it: anyone signed in in team mode; in personal mode, the project's owner, or the editor who published it.",
   middleware: [requireAuth, jsonBodyLimit] as MiddlewareHandler<AppEnv>[],
   security,
   request: {
@@ -132,7 +134,9 @@ const patchRoute = createRoute({
     403: error(
       'In personal mode, a role that may not change the artifact or publish into the project (`forbidden`, `details.reason` `role`), a project with another owner (`details.reason` `other_space`), or a cross-site request with the session cookie (`forbidden`)',
     ),
-    404: error('The artifact or the project does not exist (`not_found`)'),
+    404: error(
+      'The artifact or the project does not exist (`not_found`), or `folder_id` names no folder of the project (`not_found`, `details.field` `folder_id`)',
+    ),
     409: error('The project is archived (`conflict`)'),
     410: error('The artifact was deleted (`gone`)'),
   },
@@ -160,7 +164,7 @@ const deleteRoute = createRoute({
 
 /**
  * Artifacts as the API shows them, with their tags, current versions, open thread counts and
- * active share link counts loaded for all rows at once, so a page costs the same few queries
+ * active share link counts and folders loaded for all rows at once, so a page costs the same few queries
  * whatever its size. The rows come from lookups in the viewer's scope, so the counts, which count
  * inside each artifact, need no scope of their own. In personal mode each also says whether the
  * viewer may change it (`can_manage`), from their roles in the rows' projects, read in one query.
@@ -173,7 +177,7 @@ export async function toArtifactSummary(
   const { db } = deps.db;
   const ids = rows.map((row) => row.id);
   const personalViewer = !seesAll(scope) && scope.kind === 'viewer' ? scope.user.id : null;
-  const [tags, versions, openThreads, shareLinks, roles] = await Promise.all([
+  const [tags, versions, openThreads, shareLinks, roles, folders] = await Promise.all([
     getTagsByArtifact(db, ids),
     getVersionsById(
       db,
@@ -184,6 +188,10 @@ export async function toArtifactSummary(
     personalViewer === null
       ? new Map<string, ProjectRole>()
       : rolesIn(db, scope, [...new Set(rows.map((row) => row.project_id))]),
+    getFolderNames(
+      db,
+      rows.flatMap((row) => row.folder_id ?? []),
+    ),
   ]);
   /** Personal mode only: whether the viewer may rename, retag or delete the artifact. */
   const manage = (row: ArtifactRow) => {
@@ -211,6 +219,7 @@ export async function toArtifactSummary(
       created_by: row.created_by,
       created_at: row.created_at,
       updated_at: row.updated_at,
+      folder: row.folder_id === null ? null : (folders.get(row.folder_id) ?? null),
       links: {
         review: publicUrl(deps.config, `/a/${row.id}`),
         raw: publicUrl(deps.config, `/a/${row.id}/raw`),
@@ -232,9 +241,10 @@ export function registerArtifactRoutes(api: OpenAPIHono<AppEnv>): void {
   api.openapi(listRoute, async (c) => {
     const { deps } = c.var;
     const scope = scopeOf(c);
-    const { project_id, tag, q, limit, cursor } = c.req.valid('query');
+    const { project_id, folder_id, tag, q, limit, cursor } = c.req.valid('query');
     const { items, nextCursor } = await listArtifacts(deps, scope, {
       ...(project_id === undefined ? {} : { projectId: project_id }),
+      ...(folder_id === undefined ? {} : { folderId: folder_id }),
       ...(tag === undefined ? {} : { tag }),
       ...(q === undefined ? {} : { q }),
       limit,
@@ -274,6 +284,7 @@ export function registerArtifactRoutes(api: OpenAPIHono<AppEnv>): void {
       ...(body.name === undefined ? {} : { name: body.name }),
       ...(body.project_id === undefined ? {} : { projectId: body.project_id }),
       ...(body.tags === undefined ? {} : { tags: body.tags }),
+      ...(body.folder_id === undefined ? {} : { folderId: body.folder_id }),
     });
     return c.json(await summarize(deps, scope, row), 200, noStore);
   });

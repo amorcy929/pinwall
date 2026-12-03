@@ -81,6 +81,7 @@ const NOUNS: Record<BackupTable, readonly [string, string]> = {
   oauth_tokens: ['OAuth token', 'OAuth tokens'],
   projects: ['project', 'projects'],
   project_members: ['project member', 'project members'],
+  folders: ['folder', 'folders'],
   artifacts: ['artifact', 'artifacts'],
   artifact_tags: ['tag', 'tags'],
   artifact_views: ['view', 'views'],

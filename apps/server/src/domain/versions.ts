@@ -23,6 +23,7 @@ import { inIngestSlot } from '../publish/ingest-slots.ts';
 import { entryKind } from '../publish/paths.ts';
 import type { StagedFile } from '../publish/stage.ts';
 import { getArtifact, getTags, lockArtifact, normalizeTags } from './artifacts.ts';
+import { checkFolderRoom, resolveFolder } from './folders.ts';
 import { getProject } from './projects.ts';
 import { ARTIFACT_TOPIC, indexArtifact } from './search.ts';
 import {
@@ -36,9 +37,19 @@ import {
 } from './spaces.ts';
 import { assertQuota, checkQuota, type QuotaRoom } from './usage.ts';
 
-/** Where a publish goes: a new artifact, or a new version on top of the one the publisher saw. */
+/**
+ * Where a publish goes: a new artifact, or a new version on top of the one the publisher saw. A
+ * new artifact's `folder` names a folder of its project, made when missing; absent or null, it
+ * goes at the top of the project. (Optional: upload URLs made before folders existed lack it.)
+ */
 export type PublishTarget =
-  | { kind: 'new_artifact'; projectId: string | null; name: string | null; tags: string[] }
+  | {
+      kind: 'new_artifact';
+      projectId: string | null;
+      name: string | null;
+      tags: string[];
+      folder?: string | null;
+    }
   | { kind: 'new_version'; artifactId: string; expectedVersionId: string };
 
 export interface VersionInput {
@@ -86,7 +97,7 @@ export function versionConflict(current: { id: string; number: number }): AppErr
  * before its body is read: the tags are valid; the project or artifact exists and `scope` sees
  * it (else 404, as for a missing one); `scope` may publish to it (else 403 `reason: 'role'`, in
  * personal mode); the project is not archived, or the artifact's current version is the expected
- * one; and, for a viewer, the space it fills has room for one more version (and artifact) of at
+ * one; a folder to make has room in the project (else 409); and, for a viewer, the space it fills has room for one more version (and artifact) of at
  * least one file and of `bytes` (0 when the size is not known yet), else 413 `quota_exceeded`.
  * Returns what is left in that space, for the publish to be held to while its files arrive
  * (undefined: no limit applies). The commit checks again, against the memberships and usage of
@@ -106,6 +117,7 @@ export async function checkTarget(
       const project = await getProject(db, scope, target.projectId);
       assertCan(scope, await roleIn(db, scope, project.id), 'publish');
       assertNotArchived(project);
+      if (target.folder != null) await checkFolderRoom(db, project.id, target.folder);
     }
     if (scope.kind !== 'viewer') return undefined;
     return checkQuota(db, deps.config, {
@@ -413,7 +425,13 @@ function firstCodePoints(text: string, max: number): string {
 
 /** What a commit writes into: a new artifact, its settings settled up front, or an existing one. */
 type Plan =
-  | { kind: 'new_artifact'; projectId: string; name: string; tags: string[] }
+  | {
+      kind: 'new_artifact';
+      projectId: string;
+      name: string;
+      tags: string[];
+      folder: string | null;
+    }
   | Extract<PublishTarget, { kind: 'new_version' }>;
 
 /**
@@ -431,7 +449,7 @@ async function planNewArtifact(
   // Outside the transaction: it writes through the outer handle.
   const projectId = target.projectId ?? (await defaultProjectFor(deps, scope)).id;
   const name = artifactName(target.name, input.meta, input.entryPath);
-  return { kind: 'new_artifact', projectId, name, tags };
+  return { kind: 'new_artifact', projectId, name, tags, folder: target.folder ?? null };
 }
 
 /**
@@ -439,7 +457,9 @@ async function planNewArtifact(
  * must see it (else 404, as for a missing one) and may publish to it (else 403), it must not
  * be archived, and the space it fills must have room for it and for its first version of
  * `quota.bytes` and `quota.files` (else 413); on Postgres the project row stays share-locked until the commit, so
- * archiving the project waits for a publish that has already checked it.
+ * archiving the project waits for a publish that has already checked it. With a folder, the
+ * project is locked for update instead, so the folder can be made when missing (`resolveFolder`;
+ * 409 past the cap) while no other change to the project's folders runs.
  */
 async function insertArtifact(
   trx: Transaction<Database>,
@@ -456,7 +476,7 @@ async function insertArtifact(
     scope,
     'projects.id',
   )
-    .$if(dialect === 'postgres', (qb) => qb.forShare())
+    .$if(dialect === 'postgres', (qb) => (plan.folder === null ? qb.forShare() : qb.forUpdate()))
     .executeTakeFirst();
   if (project === undefined) throw notFound(t('project.notFound'));
   // The role in a statement after the hold: the one above saw the memberships of before any wait.
@@ -469,6 +489,14 @@ async function insertArtifact(
     artifacts: 1,
     files: quota.files,
   });
+  const folder =
+    plan.folder === null
+      ? null
+      : await resolveFolder(trx, project.id, plan.folder, {
+          create: true,
+          createdBy: actor.id,
+          now,
+        });
 
   const artifact: ArtifactRow = {
     id: newId('art'),
@@ -480,6 +508,7 @@ async function insertArtifact(
     created_by: actor.id,
     created_at: now,
     updated_at: now,
+    folder_id: folder?.id ?? null,
   };
   await trx.insertInto('artifacts').values(artifact).execute();
   if (plan.tags.length > 0) {

@@ -86,6 +86,7 @@ describe.each(dialects)('artifacts over REST on %s', (dialect) => {
       created_by: member.user.id,
       created_at: T,
       updated_at: T,
+      folder: null,
       links: {
         review: `${ctx.deps.config.publicOrigin}/a/${artifact.id}`,
         raw: `${ctx.deps.config.publicOrigin}/a/${artifact.id}/raw`,

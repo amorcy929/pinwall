@@ -6,7 +6,8 @@ import type { ColumnType, Generated, Selectable } from 'kysely';
  * `search_index` is left out on purpose: its shape differs per dialect, so it is reached only
  * through the raw SQL in `dialect.ts`.
  * `tombstones` comes from migration `0002_publishing`; `project_members`, `instance_settings` and
- * the owner, approval and quota columns from `0003_spaces`.
+ * the owner, approval and quota columns from `0003_spaces`; `folders` and `artifacts.folder_id`
+ * from `0005_folders`.
  */
 export interface Database {
   users: UsersTable;
@@ -18,6 +19,7 @@ export interface Database {
   oauth_grants: OAuthGrantsTable;
   oauth_tokens: OAuthTokensTable;
   projects: ProjectsTable;
+  folders: FoldersTable;
   artifacts: ArtifactsTable;
   artifact_tags: ArtifactTagsTable;
   artifact_views: ArtifactViewsTable;
@@ -179,6 +181,20 @@ export interface ProjectMembersTable {
   created_at: Fixed<number>;
 }
 
+/** A folder of a project (`0005_folders`): one level deep, it only groups artifacts. */
+export interface FoldersTable {
+  id: Fixed<string>;
+  project_id: Fixed<string>;
+  /** As given, trimmed. */
+  name: string;
+  /** `folderKey(name)`: NFC, lower-cased; unique within the project. */
+  name_key: string;
+  /** Who made it; null once that person is gone. */
+  created_by: string | null;
+  created_at: Fixed<number>;
+  updated_at: number;
+}
+
 export type ArtifactKind = 'html' | 'markdown';
 
 export interface ArtifactsTable {
@@ -192,6 +208,11 @@ export interface ArtifactsTable {
   created_by: string | null;
   created_at: Fixed<number>;
   updated_at: number;
+  /**
+   * The folder of its project the artifact is in (`0005_folders`); null at the top of the
+   * project. Always a folder of `project_id`.
+   */
+  folder_id: string | null;
 }
 
 export interface ArtifactTagsTable {
@@ -334,6 +355,7 @@ export type OAuthClientRow = Selectable<OAuthClientsTable>;
 export type OAuthGrantRow = Selectable<OAuthGrantsTable>;
 export type OAuthTokenRow = Selectable<OAuthTokensTable>;
 export type ProjectRow = Selectable<ProjectsTable>;
+export type FolderRow = Selectable<FoldersTable>;
 export type ArtifactRow = Selectable<ArtifactsTable>;
 export type ArtifactTagRow = Selectable<ArtifactTagsTable>;
 export type ArtifactViewRow = Selectable<ArtifactViewsTable>;

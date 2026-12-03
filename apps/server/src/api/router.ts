@@ -14,6 +14,7 @@ import { registerConfigRoutes } from './config.ts';
 import { registerContentRoutes } from './content.ts';
 import { registerDiffRoutes } from './diff.ts';
 import { registerEventRoutes } from './events.ts';
+import { registerFolderRoutes } from './folders.ts';
 import { registerMeRoutes } from './me.ts';
 import { registerMemberRoutes } from './members.ts';
 import { registerOAuthConsentRoutes } from './oauth-consent.ts';
@@ -82,6 +83,7 @@ export function buildApiRouter(opts: { uploadIdleTimeoutMs?: number } = {}): Ope
   registerPublishRoutes(api, { idleTimeoutMs: opts.uploadIdleTimeoutMs });
   registerProjectRoutes(api);
   registerMemberRoutes(api);
+  registerFolderRoutes(api);
   registerArtifactRoutes(api);
   registerVersionRoutes(api);
   registerContentRoutes(api);

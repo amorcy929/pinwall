@@ -108,6 +108,7 @@ export const fx = {
       created_by: 'usr_0000000000000000000a',
       created_at: CREATED,
       updated_at: CREATED,
+      folder: null,
       links: {
         review: `http://localhost:3000/a/${id}`,
         raw: `http://localhost:3000/a/${id}/raw`,

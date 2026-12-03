@@ -279,6 +279,7 @@ export type SpaceAction =
   | 'createShareLink'
   | 'revokeShareLink'
   | 'manageProject'
+  | 'manageFolders'
   | 'manageMembers';
 
 /** 'own': only on what the person published (an artifact or version) or made (a link). */
@@ -294,6 +295,8 @@ const ALLOWED: Record<SpaceAction, Record<ProjectRole, Allowed>> = {
   createShareLink: { owner: 'yes', editor: 'yes', viewer: 'no' },
   revokeShareLink: { owner: 'yes', editor: 'own', viewer: 'no' },
   manageProject: { owner: 'yes', editor: 'no', viewer: 'no' },
+  // Folders only group: deleting one deletes no artifact (spec 2026-12-03 §4).
+  manageFolders: { owner: 'yes', editor: 'yes', viewer: 'no' },
   manageMembers: { owner: 'yes', editor: 'no', viewer: 'no' },
 };
 

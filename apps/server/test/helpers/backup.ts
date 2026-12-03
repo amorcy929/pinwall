@@ -53,8 +53,8 @@ export interface Seeded {
  * - the owner, with a password and a passkey, and an API token;
  * - an MCP client signed in through OAuth (client, grant, tokens);
  * - the instance setting `visibility.last`;
- * - project "Ảnh", where Bình, an IdP member without a session, is a viewer, holding an artifact
- *   tagged "đồ án": version 1 with an HTML page, a 5 MB random image, a stylesheet and
+ * - project "Ảnh", where Bình, an IdP member without a session, is a viewer, holding in its folder
+ *   "Cưới" an artifact tagged "đồ án": version 1 with an HTML page, a 5 MB random image, a stylesheet and
  *   `notes/secret.txt`, then version 2 with the page changed, `notes/` dropped and the rest shared;
  * - a thread on version 1 with one reply, a password share link, a view, a content grant;
  * - a second artifact published and then deleted, which leaves a tombstone;
@@ -118,7 +118,7 @@ export async function seedInstallation(ctx: TestContext): Promise<Seeded> {
       'shared.css': 'body{}',
       'notes/secret.txt': 'sk-live-backup',
     },
-    { kind: 'new_artifact', projectId: project.id, name: null, tags: ['đồ án'] },
+    { kind: 'new_artifact', projectId: project.id, name: null, tags: ['đồ án'], folder: 'Cưới' },
   );
   const artifactId = first.artifact.id;
   const files = {

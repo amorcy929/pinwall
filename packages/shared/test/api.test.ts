@@ -6,6 +6,8 @@ import {
   ChangePasswordRequest,
   CreateApiTokenRequest,
   ErrorBody,
+  FolderName,
+  folderKey,
   Label,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -13,6 +15,7 @@ import {
   PasskeyRegistrationResponse,
   PasskeySignInRequest,
   PasswordSignInRequest,
+  PublishTargetInput,
   page,
   RenamePasskeyRequest,
   SetRoleRequest,
@@ -20,6 +23,7 @@ import {
   SetupRequest,
   SetupTokenRequest,
   Timestamp,
+  UpdateArtifactRequest,
   UpdateProfileRequest,
 } from '../src/index.ts';
 
@@ -166,4 +170,37 @@ test('SetRoleRequest takes a role, blocked or null to clear', () => {
   for (const body of [{ role_override: 'owner' }, { role_override: '' }, {}]) {
     expect(SetRoleRequest.safeParse(body).success, JSON.stringify(body)).toBe(false);
   }
+});
+
+test('a folder name is a trimmed label without slashes or control characters', () => {
+  expect(FolderName.parse('  Design docs  ')).toBe('Design docs');
+  expect(FolderName.safeParse('Thiết kế').success).toBe(true);
+  expect(FolderName.safeParse('   ').success).toBe(false);
+  expect(FolderName.safeParse('x'.repeat(101)).success).toBe(false);
+  expect(FolderName.safeParse('docs/2026').success).toBe(false);
+  expect(FolderName.safeParse('a\tb').success).toBe(false);
+  expect(FolderName.safeParse('a\ud800b').success).toBe(false);
+});
+
+test('folder names compare trimmed, NFC and without case', () => {
+  expect(folderKey('  Design Docs ')).toBe('design docs');
+  // "É" written as E and a combining accent is the same folder as the precomposed one.
+  expect(folderKey('Été')).toBe(folderKey('ÉTÉ'));
+  expect(folderKey('Đồ án')).toBe('đồ án');
+});
+
+test('a publish target takes a folder only for a new artifact', () => {
+  expect(PublishTargetInput.parse({ project_id: 'prj_1', folder: ' Docs ' })).toEqual({
+    project_id: 'prj_1',
+    folder: 'Docs',
+  });
+  expect(PublishTargetInput.safeParse({ folder: 'a/b' }).success).toBe(false);
+  const version = { artifact_id: 'art_1', expected_version_id: 'ver_1', folder: 'x' };
+  expect(PublishTargetInput.safeParse(version).success).toBe(false);
+});
+
+test('an artifact update takes a folder id, or null for the top of the project', () => {
+  expect(UpdateArtifactRequest.parse({ folder_id: null })).toEqual({ folder_id: null });
+  expect(UpdateArtifactRequest.parse({ folder_id: 'fld_1' })).toEqual({ folder_id: 'fld_1' });
+  expect(UpdateArtifactRequest.safeParse({ folder_id: '' }).success).toBe(false);
 });

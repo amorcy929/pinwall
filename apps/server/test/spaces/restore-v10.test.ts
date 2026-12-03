@@ -11,16 +11,28 @@ import {
 } from '../helpers/backup.ts';
 import { createTestContext, type TestContext } from '../helpers/context.ts';
 import { dialects } from '../helpers/db.ts';
-import { toV10Archive } from './v10-archive.ts';
+import { toV10Archive, toV14Archive } from './v10-archive.ts';
 
 /** Restores move ~5 MB through two installations, which takes a while under parallel load. */
 const RESTORE_TIMEOUT_MS = 60_000;
 
 type Dump = Awaited<ReturnType<typeof dumpLogical>>;
 
-/** `dump` without what `0003_spaces` added: its two tables and its columns. */
+/** `dump` without what `0005_folders` added: its table and `artifacts.folder_id`. */
+function withoutFolders(dump: Dump): Partial<Dump> {
+  const { folders, ...rest } = dump;
+  return {
+    ...rest,
+    artifacts: rest.artifacts.map((row) => {
+      const { folder_id, ...v14 } = row as Record<string, unknown>;
+      return v14;
+    }),
+  };
+}
+
+/** `dump` without what `0003_spaces` and later added: their tables and their columns. */
 function withoutSpaces(dump: Dump): Partial<Dump> {
-  const { project_members, instance_settings, ...rest } = dump;
+  const { project_members, instance_settings, ...rest } = withoutFolders(dump) as Dump;
   return {
     ...rest,
     users: rest.users.map((row) => {
@@ -37,7 +49,7 @@ function withoutSpaces(dump: Dump): Partial<Dump> {
   };
 }
 
-describe.each(dialects)('restore with spaces on %s', (dialect) => {
+describe.each(dialects)('restore of older archives on %s', (dialect) => {
   /** A seeded installation and its backup, shared by the tests below; nobody changes it. */
   let src: TestContext;
   let archive: Buffer;
@@ -125,6 +137,41 @@ describe.each(dialects)('restore with spaces on %s', (dialect) => {
       const restoring = restoreBackup(dst.deps, Readable.from(lacking));
 
       await expect(restoring).rejects.toThrow(new RegExp(`tables/${table}\\.jsonl is missing`));
+      await expect(restoring).rejects.toBeInstanceOf(RestoreError);
+    },
+    RESTORE_TIMEOUT_MS,
+  );
+
+  test(
+    'a 1.4 archive restores with every artifact at the top of its project',
+    async () => {
+      const dst = await target();
+
+      await restoreBackup(dst.deps, Readable.from(await toV14Archive(archive)));
+
+      const { db } = dst.deps.db;
+      expect(await db.selectFrom('folders').selectAll().execute()).toEqual([]);
+      const artifacts = await db.selectFrom('artifacts').select('folder_id').execute();
+      expect(artifacts.length).toBeGreaterThan(0);
+      expect(artifacts).toEqual(artifacts.map(() => ({ folder_id: null })));
+      expect(withoutFolders(await dumpLogical(dst.deps))).toEqual(
+        withoutFolders(await dumpLogical(src.deps)),
+      );
+    },
+    RESTORE_TIMEOUT_MS,
+  );
+
+  test(
+    'an archive that lists 0005_folders must carry its folders',
+    async () => {
+      const dst = await target();
+      const lacking = await rewriteArchive(archive, (e) =>
+        e.name === 'tables/folders.jsonl' ? null : e,
+      );
+
+      const restoring = restoreBackup(dst.deps, Readable.from(lacking));
+
+      await expect(restoring).rejects.toThrow(/tables\/folders\.jsonl is missing/);
       await expect(restoring).rejects.toBeInstanceOf(RestoreError);
     },
     RESTORE_TIMEOUT_MS,

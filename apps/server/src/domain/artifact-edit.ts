@@ -8,22 +8,29 @@ import { reindexArtifact } from './search.ts';
 import { assertCan, holdRoleIn, type Scope, seesAll, whereVisible } from './spaces.ts';
 
 /**
- * Renames an artifact, moves it to another project, or replaces its tags; only what is given,
- * all in one transaction, so a refused part (an unknown or archived project, a bad tag) leaves
- * the rest unapplied. A change counts as an update: `updated_at` moves, unless nothing differs
- * from what is stored. A rename or new tags then reach the search index.
+ * Renames an artifact, moves it to another project or into a folder, or replaces its tags; only
+ * what is given, all in one transaction, so a refused part (an unknown or archived project, a
+ * folder of another project, a bad tag) leaves the rest unapplied. A change counts as an update:
+ * `updated_at` moves, unless nothing differs from what is stored. A rename or new tags then reach
+ * the search index.
  *
  * The artifact and the target project must be ones `scope` sees (else 404, as for missing ones).
  * The target project must not be archived (409); on Postgres its row stays share-locked until
  * the commit, so archiving it waits for a move that has already checked it. In personal mode the
  * viewer's role must allow changing the artifact, a move stays between projects of one owner,
  * and the viewer must be able to publish into the target (403 otherwise).
+ *
+ * `folderId` names a folder of the artifact's project, or of the target project when it moves
+ * (404 with `details.field` `folder_id` for any other, or one that does not exist); `null` takes
+ * the artifact out of its folder. A move to another project without `folderId` puts the artifact
+ * at the top of the new project, so an artifact's folder is always one of its project's. On
+ * Postgres the folder stays share-locked until the commit, so deleting it waits for the move.
  */
 export async function updateArtifact(
   deps: AppDeps,
   scope: Scope,
   id: string,
-  p: { name?: string; projectId?: string; tags?: readonly string[] },
+  p: { name?: string; projectId?: string; tags?: readonly string[]; folderId?: string | null },
 ): Promise<ArtifactRow> {
   const { db, dialect } = deps.db;
   const tags = p.tags === undefined ? undefined : normalizeTags(p.tags);
@@ -65,6 +72,25 @@ export async function updateArtifact(
       }
       if (project.archived_at !== null) throw conflict(t('project.archived'));
       patch.project_id = project.id;
+    }
+
+    const projectId = patch.project_id ?? current.project_id;
+    if (p.folderId === null || (p.folderId === undefined && patch.project_id !== undefined)) {
+      if (current.folder_id !== null) patch.folder_id = null;
+    } else if (
+      p.folderId !== undefined &&
+      (p.folderId !== current.folder_id || patch.project_id !== undefined)
+    ) {
+      // Never the folder it is in, within its project: deleting that folder may hold the artifact.
+      const folder = await trx
+        .selectFrom('folders')
+        .select('id')
+        .where('id', '=', p.folderId)
+        .where('project_id', '=', projectId)
+        .$if(dialect === 'postgres', (qb) => qb.forShare())
+        .executeTakeFirst();
+      if (folder === undefined) throw notFound(t('folder.notFound'), { field: 'folder_id' });
+      if (folder.id !== current.folder_id) patch.folder_id = folder.id;
     }
 
     let tagsChanged = false;

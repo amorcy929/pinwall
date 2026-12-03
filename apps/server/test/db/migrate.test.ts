@@ -8,7 +8,7 @@ import { type Insertable, type Kysely, sql } from 'kysely';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { connectDb, type DbHandle } from '../../src/db/connect.ts';
 import { migrateToLatest, runMigrations } from '../../src/db/migrate.ts';
-import type { MigrationDb } from '../../src/db/migrations/index.ts';
+import { type MigrationDb, migrations } from '../../src/db/migrations/index.ts';
 import type { Database } from '../../src/db/schema.ts';
 import { createPostgresDatabase, dialects, withDb, writeElsewhere } from '../helpers/db.ts';
 
@@ -16,7 +16,13 @@ const T = 1_762_000_000_000;
 const SHA_A = 'a'.repeat(64);
 const SHA_B = 'b'.repeat(64);
 /** Every migration, in the order they apply. */
-const ALL_MIGRATIONS = ['0001_initial', '0002_publishing', '0003_spaces', '0004_everyone'];
+const ALL_MIGRATIONS = [
+  '0001_initial',
+  '0002_publishing',
+  '0003_spaces',
+  '0004_everyone',
+  '0005_folders',
+];
 
 type Rows = { [K in keyof Database]: Required<Insertable<Database[K]>>[] };
 
@@ -25,7 +31,7 @@ type Rows = { [K in keyof Database]: Required<Insertable<Database[K]>>[] };
  * `ver_1` and `ver_2` belong to `art_1`; `shr_1` is pinned to `ver_1`; `cmt_1` was written on
  * `ver_1` and resolved in `ver_2`, `cmt_2` replies to it on `ver_2`; `cmt_3` was written on
  * `ver_2` and points at `ver_1` as the version it was resolved in. `usr_2`, the owner account,
- * owns `prj_1` and added `usr_1` to it.
+ * owns `prj_1` and added `usr_1` to it; `art_1` is in `usr_1`'s folder `fld_1` of `prj_1`.
  */
 function graph(): Rows {
   const user = 'usr_1';
@@ -159,6 +165,17 @@ function graph(): Rows {
         visible_to_everyone: 1,
       },
     ],
+    folders: [
+      {
+        id: 'fld_1',
+        project_id: 'prj_1',
+        name: 'Báo giá',
+        name_key: 'báo giá',
+        created_by: user,
+        created_at: T,
+        updated_at: T + 1,
+      },
+    ],
     artifacts: [
       {
         id: 'art_1',
@@ -170,6 +187,7 @@ function graph(): Rows {
         created_by: user,
         created_at: T,
         updated_at: T + 1,
+        folder_id: 'fld_1',
       },
     ],
     artifact_tags: [{ artifact_id: 'art_1', tag: 'pricing' }],
@@ -347,6 +365,7 @@ describe.each(dialects)('%s schema', (dialect) => {
       'oauth_grants',
       'oauth_tokens',
       'projects',
+      'folders',
       'artifacts',
       'artifact_tags',
       'artifact_views',
@@ -487,6 +506,7 @@ describe.each(dialects)('%s schema', (dialect) => {
     // Their content grants go with them; a share link's grant belongs to no user and stays.
     expect(await ids(h, 'content_grants', 'token')).toEqual(['grant-1']);
     expect(await ids(h, 'projects', 'created_by')).toEqual([null]);
+    expect(await ids(h, 'folders', 'created_by')).toEqual([null]);
     expect(await ids(h, 'artifacts', 'created_by')).toEqual([null]);
     expect(await ids(h, 'versions', 'created_by')).toEqual([null, null]);
     expect(await ids(h, 'share_links', 'created_by')).toEqual([null]);
@@ -537,6 +557,37 @@ describe.each(dialects)('%s schema', (dialect) => {
         { name: 'version_files_sha256_idx', table: 'version_files' },
       ]),
     );
+  });
+
+  test('migration 0005 adds folders and leaves every artifact at the top of its project', async () => {
+    const h = await open();
+    const before = Object.entries(migrations).filter(([name]) => name !== '0005_folders');
+    await runMigrations(h, Object.fromEntries(before));
+    const rows = graph();
+    await insertRows(h, {
+      users: rows.users,
+      projects: rows.projects,
+      artifacts: rows.artifacts.map(({ folder_id: _, ...artifact }) => artifact as never),
+    });
+    expect(await migrateToLatest(h)).toEqual(['0005_folders']);
+    expect(await ids(h, 'artifacts', 'folder_id')).toEqual([null]);
+
+    await insertRows(h, { folders: rows.folders });
+    // A name is unique in its project by its key, whatever its case.
+    await expect(
+      h.db
+        .insertInto('folders')
+        .values({ ...rows.folders[0], id: 'fld_2', name: 'BÁO GIÁ' } as never)
+        .execute(),
+    ).rejects.toThrow(/unique|duplicate/i);
+    await h.db.updateTable('artifacts').set({ folder_id: 'fld_1' }).execute();
+    // A folder that goes leaves its artifacts at the top; a project that goes takes its folders.
+    await h.db.deleteFrom('folders').where('id', '=', 'fld_1').execute();
+    expect(await ids(h, 'artifacts', 'folder_id')).toEqual([null]);
+    await insertRows(h, { folders: rows.folders });
+    await h.db.deleteFrom('artifacts').execute();
+    await h.db.deleteFrom('projects').execute();
+    expect(await ids(h, 'folders', 'id')).toEqual([]);
   });
 
   test('ping works while open and close can be called twice', async () => {
