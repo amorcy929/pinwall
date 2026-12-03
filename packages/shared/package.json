@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./i18n/en.json": "./src/i18n/en.json",
+    "./i18n/translatable": "./src/i18n/translatable.ts",
     "./protocol": "./src/protocol.ts"
   },
   "scripts": {
