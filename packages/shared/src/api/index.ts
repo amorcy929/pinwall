@@ -17,4 +17,5 @@ export * from './projects.ts';
 export * from './publish.ts';
 export * from './setup.ts';
 export * from './shares.ts';
+export * from './tags.ts';
 export * from './tokens.ts';

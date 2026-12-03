@@ -9,6 +9,7 @@ import {
   FolderName,
   folderKey,
   Label,
+  normalizeTag,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PasskeyAuthenticationResponse,
@@ -22,7 +23,10 @@ import {
   SetupPasskeyOptionsRequest,
   SetupRequest,
   SetupTokenRequest,
+  TAG_MAX_CHARS,
+  TagList,
   Timestamp,
+  tagLength,
   UpdateArtifactRequest,
   UpdateProfileRequest,
 } from '../src/index.ts';
@@ -187,6 +191,16 @@ test('folder names compare trimmed, NFC and without case', () => {
   // "É" written as E and a combining accent is the same folder as the precomposed one.
   expect(folderKey('Été')).toBe(folderKey('ÉTÉ'));
   expect(folderKey('Đồ án')).toBe('đồ án');
+});
+
+test('a tag shows as it is stored: blanks collapsed, trimmed, lower case, NFC', () => {
+  expect(normalizeTag('  Đồ   Án ')).toBe('đồ án');
+  expect(normalizeTag('đồ án'.normalize('NFD'))).toBe('đồ án');
+  expect(normalizeTag('x\ty\u0000z')).toBe('x y z');
+  expect(normalizeTag('   ')).toBe('');
+  // Characters, not UTF-16 code units: an emoji counts once.
+  expect(tagLength('😀'.repeat(TAG_MAX_CHARS))).toBe(TAG_MAX_CHARS);
+  expect(TagList.parse({ items: [{ tag: 'ux', artifact_count: 2 }] }).items).toHaveLength(1);
 });
 
 test('a publish target takes a folder only for a new artifact', () => {
