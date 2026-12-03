@@ -10,6 +10,27 @@ every 1.0 item still holds. Pinwall 1.2 adds `1.2-1` and `1.2-2`, the checks of 
 earlier item still holds. This page holds the record, the steps of each manual check, and how the
 automated part runs.
 
+## 1.6.0
+
+Tags in the web app ([#13](https://github.com/dungnguyenv/pinwall/issues/13)), designed in
+`docs/superpowers/specs/2026-12-03-pinwall-tags-ui-design.md`, and pins that follow the comment
+panel ([#12](https://github.com/dungnguyenv/pinwall/issues/12)). No migration. It adds no numbered
+acceptance item: the automated suites prove each change, on SQLite and Postgres where the server is
+involved, and every earlier item still holds:
+
+- `GET /api/v1/tags`: `apps/server/test/api/tags.test.ts` and `test/spaces/tags.test.ts` (counts
+  and order, the cap of 100, the visibility of `GET /api/v1/artifacts` in each mode, archived
+  projects, `folder_id` and `none`, an unknown project), with `test/api/artifacts.test.ts` for the
+  list it shares its reads with;
+- the web app: `apps/web/src/library/tags/tags.test.tsx` (chips on cards and rows, the filter row on
+  each page, `?tag=` in the address, the project page across folders) and `edit-tags.test.tsx` (the
+  editor's normalization, limits, suggestions, refusals, an input method composing, rights), and
+  `e2e/tags.spec.ts` in Chromium (tags from a publish on the card, a filter that finds an artifact
+  in a folder, editing on the review page, counts that follow, no WCAG 2.1 AA violation, no sideways
+  scroll at 390 px);
+- the pins: `apps/web/src/review/viewer/pins.test.tsx` (the panel, comment mode, a comment being
+  written, a phone) and the share viewer's test in `pages/share/share-page.test.tsx`.
+
 ## 1.5.0
 
 Folders inside a project ([#8](https://github.com/dungnguyenv/pinwall/issues/8)), designed in
