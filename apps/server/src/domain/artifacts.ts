@@ -1,3 +1,4 @@
+import { compareTags, normalizeTag, TAG_MAX_CHARS, TAGS_MAX, tagLength } from '@pinwall/shared';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { Db } from '../auth/passkeys.ts';
@@ -13,11 +14,6 @@ import { getProject } from './projects.ts';
 import { type Scope, type ViewerScope, whereVisible } from './spaces.ts';
 import { isTombstoned } from './tombstones.ts';
 
-/** An artifact carries at most this many tags. */
-const MAX_TAGS = 20;
-/** Longest tag, in characters (code points) after normalization. */
-const MAX_TAG_LENGTH = 40;
-
 /** A search query is at most this many characters; the route refuses a longer one. */
 export const SEARCH_MAX_CHARS = 256;
 /** Only the first this many words of a query are searched. */
@@ -30,9 +26,6 @@ const ID_CHUNK = 500;
 export const RECENT_MAX = 20;
 /** The `folderId` of `listArtifacts` that keeps the artifacts in no folder. */
 export const NO_FOLDER = 'none';
-
-/** Whitespace and control characters; a run of them inside a tag becomes one space. */
-const BLANKS = /[\s\p{Cc}]+/gu;
 
 /** The query for the artifact `id`, when `scope` sees it. */
 function selectArtifact(db: Db, scope: Scope, id: string) {
@@ -97,18 +90,18 @@ export async function holdArtifact(
 }
 
 /**
- * Tags as stored: NFC, trimmed, inner whitespace and control characters collapsed to one space,
- * lowercased, without duplicates, sorted. Refuses an empty tag, one longer than
- * `MAX_TAG_LENGTH` characters, and more than `MAX_TAGS` distinct tags.
+ * Tags as stored (`normalizeTag`: NFC, trimmed, inner whitespace and control characters
+ * collapsed to one space, lowercased), without duplicates, sorted. Refuses an empty tag, one
+ * longer than `TAG_MAX_CHARS` characters, and more than `TAGS_MAX` distinct tags.
  */
 export function normalizeTags(tags: readonly string[]): string[] {
   const distinct = new Set<string>();
   for (const raw of tags) {
-    const tag = raw.replace(BLANKS, ' ').trim().toLowerCase().normalize('NFC');
-    if (tag === '' || codePoints(tag) > MAX_TAG_LENGTH) throw badTags();
+    const tag = normalizeTag(raw);
+    if (tag === '' || tagLength(tag) > TAG_MAX_CHARS) throw badTags();
     distinct.add(tag);
   }
-  if (distinct.size > MAX_TAGS) throw badTags();
+  if (distinct.size > TAGS_MAX) throw badTags();
   return sortTags(distinct);
 }
 
@@ -124,17 +117,11 @@ export async function getTags(db: Db, artifactId: string): Promise<string[]> {
 
 /** By UTF-16 code unit, in JavaScript: the databases' collations differ. */
 function sortTags(tags: Iterable<string>): string[] {
-  return [...tags].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return [...tags].sort(compareTags);
 }
 
 function badTags() {
   return badRequest(t('artifact.badTags'), { field: 'tags' });
-}
-
-function codePoints(text: string): number {
-  let count = 0;
-  for (const _ of text) count += 1;
-  return count;
 }
 
 /** The tags of each artifact in `ids`, in the order `normalizeTags` gives them, in one query. */
@@ -169,6 +156,31 @@ function inActiveProjects(db: Db) {
 }
 
 /**
+ * The artifacts a list shows before its tag and search narrow it, as a query with nothing
+ * selected yet: those `scope` sees, of the project `projectId`, or of every project not archived
+ * without one. `folderId` keeps the artifacts in that folder, or with `NO_FOLDER` those in no
+ * folder. The caller checks that the project is one `scope` sees (`getProject`).
+ */
+export function listedArtifacts(
+  db: Db,
+  scope: Scope,
+  p: { projectId?: string; folderId?: string },
+) {
+  let query = whereVisible(db.selectFrom('artifacts'), scope, 'artifacts.project_id');
+  query =
+    p.projectId === undefined
+      ? query.where('artifacts.project_id', 'in', inActiveProjects(db))
+      : query.where('artifacts.project_id', '=', p.projectId);
+  if (p.folderId !== undefined) {
+    query =
+      p.folderId === NO_FOLDER
+        ? query.where('artifacts.folder_id', 'is', null)
+        : query.where('artifacts.folder_id', '=', p.folderId);
+  }
+  return query;
+}
+
+/**
  * One page of the artifacts `scope` sees, narrowed by project, tag and a search. Without `q` they
  * come by last update, newest first, with ties broken by id so a page boundary never repeats or
  * skips one. With `q`, best match first; only the best 1,000 matches `scope` sees can be paged
@@ -196,21 +208,7 @@ export async function listArtifacts(
   const tag = p.tag === undefined ? undefined : (normalizeTags([p.tag])[0] ?? '');
 
   const filtered = () => {
-    let query = whereVisible(
-      db.selectFrom('artifacts').selectAll('artifacts'),
-      scope,
-      'artifacts.project_id',
-    );
-    query =
-      p.projectId === undefined
-        ? query.where('artifacts.project_id', 'in', inActiveProjects(db))
-        : query.where('artifacts.project_id', '=', p.projectId);
-    if (p.folderId !== undefined) {
-      query =
-        p.folderId === NO_FOLDER
-          ? query.where('artifacts.folder_id', 'is', null)
-          : query.where('artifacts.folder_id', '=', p.folderId);
-    }
+    let query = listedArtifacts(db, scope, p).selectAll('artifacts');
     if (tag !== undefined) {
       query = query.where('artifacts.id', 'in', (eb) =>
         eb.selectFrom('artifact_tags').select('artifact_id').where('tag', '=', tag),

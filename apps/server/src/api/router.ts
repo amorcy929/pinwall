@@ -23,6 +23,7 @@ import { registerPublishRoutes } from './publish.ts';
 import { registerSetupRoutes } from './setup.ts';
 import { registerSharePublicRoutes } from './share-public.ts';
 import { registerShareRoutes } from './shares.ts';
+import { registerTagRoutes } from './tags.ts';
 import { registerTokenRoutes } from './tokens.ts';
 import { registerVersionRoutes } from './versions.ts';
 
@@ -85,6 +86,7 @@ export function buildApiRouter(opts: { uploadIdleTimeoutMs?: number } = {}): Ope
   registerMemberRoutes(api);
   registerFolderRoutes(api);
   registerArtifactRoutes(api);
+  registerTagRoutes(api);
   registerVersionRoutes(api);
   registerContentRoutes(api);
   registerDiffRoutes(api);
