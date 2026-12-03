@@ -31,7 +31,7 @@ import { CommentSheet } from '../../review/comments/comment-sheet.tsx';
 import { Composer } from '../../review/comments/composer.tsx';
 import { composerFloats, composerPosition } from '../../review/comments/composer-position.ts';
 import { GUEST_EDIT_WINDOW_MS, guestTokenFor, useGuestName } from '../../review/comments/guest.ts';
-import { useReviewComments } from '../../review/comments/use-review-comments.ts';
+import { pinsOnPage, useReviewComments } from '../../review/comments/use-review-comments.ts';
 import { ContentFrame } from '../../review/frame/content-frame.tsx';
 import { CUSTOM_WIDTH, frameBox } from '../../review/frame/device.ts';
 import { type PickedAnchor, useFrameBridge } from '../../review/frame/use-frame-bridge.ts';
@@ -280,8 +280,17 @@ export function ShareViewer({
     showComments();
   };
 
+  const pins = useMemo(
+    () =>
+      pinsOnPage(c.pins, {
+        phone,
+        panelOpen: panelPref === 'open',
+        commentMode: mode === 'comment',
+      }),
+    [c.pins, phone, panelPref, mode],
+  );
   const bridge = useFrameBridge(info.content.url, {
-    pins: c.pins,
+    pins,
     mode,
     version: info.version_number,
     expiresAt: info.content.expires_at,
@@ -414,7 +423,7 @@ export function ShareViewer({
               number: info.version_number,
             })}
             box={box}
-            pins={c.pins}
+            pins={pins}
             mode={mode}
             onPicked={onPicked}
             onPinClicked={onPinClicked}

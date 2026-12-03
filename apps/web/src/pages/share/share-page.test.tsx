@@ -1,4 +1,4 @@
-import type { Anchor } from '@pinwall/shared/protocol';
+import type { Anchor, ViewerToPageMessage } from '@pinwall/shared/protocol';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
@@ -582,4 +582,28 @@ test('guest and comment text render as text', async () => {
   expect(within(panel).getByText(`Commenting as ${evil}`, { exact: false })).toBeInTheDocument();
   expect(document.querySelector('img[src="x"]')).toBeNull();
   expect(document.querySelector('b')).toBeNull();
+});
+
+test('closing the comment panel hides the pins until it opens again', async () => {
+  serveShare({ info: pricing(3), threads: [sharedThread({ id: 'cmt_1' })] });
+  const { user } = renderRoute('/s/tok', { me: null });
+  const top = simFrame((await frameOf(3)).contentWindow as Window);
+  top.ready();
+  /** The ids of the pins the viewer last asked the page to show. */
+  const shown = () =>
+    top
+      .received()
+      .filter(
+        (m): m is Extract<ViewerToPageMessage, { type: 'show-anchors' }> =>
+          m.type === 'show-anchors',
+      )
+      .at(-1)
+      ?.anchors.map((a) => a.id);
+  await waitFor(() => expect(shown()).toEqual(['cmt_1']), TIMEOUT);
+
+  const toggle = screen.getByRole('button', { name: /^Comments/ });
+  await user.click(toggle);
+  await waitFor(() => expect(shown()).toEqual([]), TIMEOUT);
+  await user.click(toggle);
+  await waitFor(() => expect(shown()).toEqual(['cmt_1']), TIMEOUT);
 });

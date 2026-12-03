@@ -30,7 +30,11 @@ import { CommentSheet } from '../comments/comment-sheet.tsx';
 import { Composer } from '../comments/composer.tsx';
 import { composerFloats, composerPosition } from '../comments/composer-position.ts';
 import { commentFilterPref } from '../comments/threads.ts';
-import { useReviewComments, type VersionLookup } from '../comments/use-review-comments.ts';
+import {
+  pinsOnPage,
+  useReviewComments,
+  type VersionLookup,
+} from '../comments/use-review-comments.ts';
 import { ContentFrame } from '../frame/content-frame.tsx';
 import { CUSTOM_WIDTH, clampCustomWidth, type Device, frameBox } from '../frame/device.ts';
 import { type PickedAnchor, useFrameBridge } from '../frame/use-frame-bridge.ts';
@@ -297,8 +301,18 @@ function Review({
     showComments();
   };
 
+  // The panel's setting, not whether it is on screen: full screen hides the panel, not the pins.
+  const pins = useMemo(
+    () =>
+      pinsOnPage(c.pins, {
+        phone,
+        panelOpen: panelPref === 'open',
+        commentMode: mode === 'comment',
+      }),
+    [c.pins, phone, panelPref, mode],
+  );
   const bridge = useFrameBridge(held?.grant.url ?? '', {
-    pins: c.pins,
+    pins,
     mode,
     version: held?.n,
     expiresAt: held?.grant.expires_at,
@@ -483,7 +497,7 @@ function Review({
         bridge={bridge}
         title={t('web.review.frameTitle', { name: artifact.name, number: held.n })}
         box={box}
-        pins={c.pins}
+        pins={pins}
         mode={mode}
         onPicked={onPicked}
         onPinClicked={onPinClicked}

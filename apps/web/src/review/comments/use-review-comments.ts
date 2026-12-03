@@ -100,6 +100,23 @@ function statusChanges(before: CommentThread[] | undefined, after: CommentThread
     .map((thread) => thread.id);
 }
 
+/** The id of the pin of the comment being written, among `pins`. */
+export const DRAFT_PIN = 'draft';
+
+/**
+ * The pins the page shows (#12). On a computer they follow the comment panel: every pin while it
+ * is open or comment mode is on, else only that of a comment being written, so a closed panel
+ * leaves the page clean. A phone's comments are a sheet over the page, closed most of the time,
+ * so there every pin shows.
+ */
+export function pinsOnPage(
+  pins: ViewerPin[],
+  o: { phone: boolean; panelOpen: boolean; commentMode: boolean },
+): ViewerPin[] {
+  if (o.phone || o.panelOpen || o.commentMode) return pins;
+  return pins.filter((pin) => pin.id === DRAFT_PIN);
+}
+
 /** Whether `text` is something worth keeping. */
 const filled = (text: string | undefined) => text !== undefined && text.trim() !== '';
 
@@ -177,7 +194,12 @@ export function useReviewComments(o: {
       anchor: thread.anchor,
     }));
     if (draft !== null) {
-      out.push({ id: 'draft', number: shownAll.length + 1, resolved: false, anchor: draft.anchor });
+      out.push({
+        id: DRAFT_PIN,
+        number: shownAll.length + 1,
+        resolved: false,
+        anchor: draft.anchor,
+      });
     }
     return out;
   }, [visible, numbers, draft, shownAll.length]);

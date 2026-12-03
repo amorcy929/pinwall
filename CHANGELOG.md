@@ -2,6 +2,17 @@
 
 Every release of Pinwall, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- **Closing the comment panel hides the pins** ([#12](https://github.com/dungnguyenv/pinwall/issues/12)).
+  On a computer, the pins on the page follow the comment panel, on the review page and on a share
+  link: with the panel closed the page is clean, and opening it brings back the pins of the chosen
+  filter. Comment mode shows them too, and a comment being written keeps its pin. Full screen keeps
+  them as the panel's setting says. On a phone, where comments open as a sheet over the page, the
+  pins stay as before.
+
 ## 1.5.0
 
 ### Upgrading from 1.4
