@@ -26,3 +26,9 @@ void startLanguage().then(() => {
     </StrictMode>,
   );
 });
+
+if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+    console.warn('Could not register the Pinwall service worker.', error);
+  });
+}

@@ -2,6 +2,13 @@
 
 Every release of Pinwall, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Install Pinwall as an app.** The browser can install Pinwall and open it in its own window.
+  Opening an app page without a connection shows a page with a retry link.
+
 ## 1.6.0
 
 ### Upgrading from 1.5

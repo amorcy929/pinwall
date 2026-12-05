@@ -3,6 +3,7 @@
   "short_name": "Pinwall",
   "description": "Review and comment on the pages your agents publish.",
   "lang": "en",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
