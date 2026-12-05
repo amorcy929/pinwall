@@ -38,6 +38,7 @@ test('manifest names Pinwall and lists the icons', () => {
   expect(manifest).toMatchObject({
     name: 'Pinwall',
     short_name: 'Pinwall',
+    id: '/',
     start_url: '/',
     display: 'standalone',
     theme_color: '#ffffff',

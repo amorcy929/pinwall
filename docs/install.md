@@ -7,6 +7,7 @@ Cloudflare Tunnel, install it on Kubernetes and watch it. Every setting is liste
 [open-instance.md](open-instance.md).
 
 - [Docker](#docker)
+- [Install the web app](#install-the-web-app)
 - [Content isolation](#content-isolation)
 - [Behind a proxy or Cloudflare Tunnel](#behind-a-proxy-or-cloudflare-tunnel)
 - [Kubernetes](#kubernetes)
@@ -61,6 +62,14 @@ so a passkey made for one address does not work from another.
 Every setting is an environment variable, listed with its default in
 [configuration.md](configuration.md). The folder [deploy/compose/](../deploy/compose/) has
 two Compose files: one host with SQLite in a volume, and PostgreSQL with S3 storage.
+
+## Install the web app
+
+Open Pinwall over HTTPS or on `localhost`. Use your browser's **Install app** option where
+available. On iPhone or iPad, open Pinwall in Safari and choose **Share → Add to Home Screen**.
+
+After the first online visit, Pinwall shows a **Try again** link if it cannot reach the server
+while opening an app page. Viewing artifacts, signing in, and making changes require a connection.
 
 ## Content isolation
 
