@@ -10,6 +10,21 @@ every 1.0 item still holds. Pinwall 1.2 adds `1.2-1` and `1.2-2`, the checks of 
 earlier item still holds. This page holds the record, the steps of each manual check, and how the
 automated part runs.
 
+## 1.7.0
+
+Pinwall is installable as a web app and offers a retry page when the server cannot be reached
+([#16](https://github.com/dungnguyenv/pinwall/pull/16)). The database schema is compatible with
+1.6.0. `e2e/pwa.spec.ts` checks Chromium installability, offline launch, retry, and the normal
+network behavior for API and raw content routes. The maintainer also confirmed the HTTPS preview.
+
+Tagged `v1.7.0` at `8c9a85b` on 2026-12-05. The release workflow passed and published the signed
+Helm chart and image (`sha256:ddd30096…938beb`). The production rollout on `pinwall.ap.vn` followed a
+verified backup of 1.6.0. Argo CD reported Synced and Healthy, the pod reported version 1.7.0 with
+zero restarts, and `/healthz` and `/readyz` returned 200. The public auth configuration and MCP
+resource metadata passed the smoke checks. Chromium verified installability, the offline fallback,
+and retry back to the same URL. Cloudflare revalidated `/sw.js` at the edge and Chromium completed a
+service-worker update check.
+
 ## 1.6.0
 
 Tags in the web app ([#13](https://github.com/dungnguyenv/pinwall/issues/13)), designed in
