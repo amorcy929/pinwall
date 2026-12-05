@@ -2,7 +2,11 @@
 
 Every release of Pinwall, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.7.0
+
+### Upgrading from 1.6
+
+- The database schema is compatible with 1.6.0.
 
 ### Added
 
