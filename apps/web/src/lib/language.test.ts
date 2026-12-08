@@ -21,14 +21,14 @@ function browserPrefers(...languages: string[]) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
 }
 
-test('no translation ships yet: English is the only language', () => {
-  expect(availableLanguages()).toEqual(['en']);
+test('English and Simplified Chinese ship with the app', () => {
+  expect(availableLanguages()).toEqual(['en', 'zh-CN']);
 });
 
 test('a catalog beside English is available, after English', () => {
-  addCatalog('zh-CN', async () => ({}));
+  addCatalog('fr', async () => ({}));
   addCatalog('de');
-  expect(availableLanguages()).toEqual(['en', 'de', 'zh-CN']);
+  expect(availableLanguages()).toEqual(['en', 'de', 'fr', 'zh-CN']);
 });
 
 test.each([
