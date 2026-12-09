@@ -151,15 +151,15 @@ test('the shipped Chinese translation can be chosen and applies at once', async 
   const { user } = renderRoute('/settings/profile');
   await user.click(await screen.findByRole('combobox', { name: 'Language' }));
   const options = within(await screen.findByRole('listbox'));
-  const chinese = options.getByRole('option', { name: '中文（中国）' });
-  expect(chinese).toHaveAttribute('lang', 'zh-CN');
+  const chinese = options.getByRole('option', { name: '简体中文' });
+  expect(chinese).toHaveAttribute('lang', 'zh-Hans');
   await user.click(chinese);
 
   expect(await screen.findByRole('heading', { name: '你的信息' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: '设置' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: '语言' })).toBeInTheDocument();
-  expect(document.documentElement.lang).toBe('zh-CN');
-  expect(localStorage.getItem('pinwall:language')).toBe('zh-CN');
+  expect(document.documentElement.lang).toBe('zh-Hans');
+  expect(localStorage.getItem('pinwall:language')).toBe('zh-Hans');
 
   await user.click(screen.getByRole('combobox', { name: '语言' }));
   await user.click(
@@ -184,7 +184,7 @@ test('with a translation, the language is chosen here and applies at once', asyn
     'Browser default (English)',
     'English',
     'Deutsch',
-    '中文（中国）',
+    '简体中文',
   ]);
   expect(options.getByRole('option', { name: 'Deutsch' })).toHaveAttribute('lang', 'de');
   await user.click(options.getByRole('option', { name: 'Deutsch' }));
